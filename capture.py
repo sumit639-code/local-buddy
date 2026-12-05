@@ -129,10 +129,12 @@ class CaptureEngine:
         distracted_app_last_sent = 0.0
         distracted_cam_since = None
         distracted_cam_notified = False
-        away_notify_sent = False
+        away_notify_count = 0
+        away_last_sent = 0.0
         goal_hit_day = None
         goal_hit_id = None
         limit_last_sent: dict[int, float] = {}
+        ignore_audio_until = 0.0
         last_state = None
         last_notify = 0.0
         last_app_notify = 0.0
@@ -335,7 +337,15 @@ class CaptureEngine:
                             state, conf, source = "distracted", 0.95, "goal"
                             flags.append("blocked_app")
                         elif idle_sec >= app_idle_thr:
-                            if keep_audio and is_audio_playing():
+                            # Don't wake from an existing 'away' streak purely on audio (only real input < 3s wakes),
+                            # and ignore Focus Buddy's own notification chime.
+                            audio_ok = (
+                                keep_audio
+                                and now >= ignore_audio_until
+                                and off_state != "away"
+                                and is_audio_playing()
+                            )
+                            if audio_ok:
                                 state, conf, source = "focused", 0.85, "media"
                             else:
                                 state, conf, source = "away", 1.0, "idle"
@@ -387,6 +397,7 @@ class CaptureEngine:
                                     "state": prev, "duration": format_duration(dur),
                                     "app": app, "site": site, "goal": goal_name,
                                 })
+                                ignore_audio_until = now + 2.5
                                 db.log_event("notify", state="focused", app=app, title=site, duration=dur, message=msg)
                                 last_notify = now
 
@@ -437,22 +448,26 @@ class CaptureEngine:
                         distracted_cam_since = None
                         distracted_cam_notified = False
 
-                    # Away alert (optional)
+                    # Away alert (up to 3 times per away streak, then quiet until you return)
                     if state == "away":
                         dur = now - (off_since or now)
-                        if (notify_on and settings.get("notify_on_away", False)
-                                and not away_notify_sent
-                                and dur >= float(settings.get("away_delay_sec", 60))
-                                and (now - last_notify) >= cooldown):
+                        delay = float(settings.get("away_delay_sec", 60))
+                        due = (away_notify_count == 0 and dur >= delay) or (
+                            0 < away_notify_count < 3 and (now - away_last_sent) >= delay
+                        )
+                        if notify_on and settings.get("notify_on_away", False) and due and (now - last_notify) >= cooldown:
                             _, msg = send_notification("away", settings, {
                                 "state": state, "duration": format_duration(dur),
                                 "app": app, "site": site, "goal": goal_name,
                             })
+                            ignore_audio_until = now + 2.5
                             db.log_event("notify", state=state, app=app, title=site, duration=dur, message=msg)
-                            away_notify_sent = True
+                            away_notify_count += 1
+                            away_last_sent = now
                             last_notify = now
                     else:
-                        away_notify_sent = False
+                        away_notify_count = 0
+                        away_last_sent = 0.0
 
                     # Goal milestone check (once per day per goal)
                     today_str = dt.date.today().isoformat()

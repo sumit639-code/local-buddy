@@ -113,6 +113,7 @@ def _launch_popup(title: str, body: str, accent: str, settings: dict):
     blur = 1 if settings.get("notify_blur", True) else 0
     opacity = max(0.3, min(1.0, float(settings.get("notify_opacity", 88)) / 100.0))
     corner = settings.get("notify_round", "small")
+    anim = 1 if settings.get("notify_anim", True) else 0
     ms = max(1500, min(30000, int(float(settings.get("notify_duration_sec", 5)) * 1000)))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
@@ -120,7 +121,7 @@ def _launch_popup(title: str, body: str, accent: str, settings: dict):
             [sys.executable, str(POPUP_SCRIPT), "--title", title, "--body", body,
              "--accent", accent, "--pos", pos, "--ox", str(ox), "--oy", str(oy),
              "--theme", theme, "--blur", str(blur), "--opacity", f"{opacity:.2f}",
-             "--round", corner, "--ms", str(ms)],
+             "--round", corner, "--anim", str(anim), "--ms", str(ms)],
             creationflags=flags,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

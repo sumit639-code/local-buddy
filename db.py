@@ -99,7 +99,8 @@ DEFAULT_SETTINGS = {
     "notify_theme": "dark",           # dark | light
     "notify_blur": True,
     "notify_opacity": 88,             # 30..100
-    "notify_round": "small",          # none | small | round
+    "notify_round": "small",          # none | small | round | pill
+    "notify_anim": True,
     "notify_duration_sec": 5,
     "notify_tone": "roast",           # gentle | direct | roast | custom
     "notify_on_distracted_app": True,

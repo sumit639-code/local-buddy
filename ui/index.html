@@ -803,12 +803,17 @@
           <option value="dark">Dark</option>
           <option value="light">Light</option>
         </select>
-        <select id="sNotifyRound" style="width:104px" onchange="saveSettings()">
+        <select id="sNotifyRound" style="width:124px" onchange="saveSettings()">
           <option value="none">Sharp</option>
           <option value="small">Small</option>
           <option value="round">Rounded</option>
+          <option value="pill">Fully Rounded</option>
         </select>
       </div>
+    </div>
+    <div class="toggle-row">
+      <div><strong>Slide &amp; Accent Animation</strong><div class="meta">Smooth slide-in with expanding accent bar</div></div>
+      <label class="switch"><input type="checkbox" id="sNotifyAnim" onchange="saveSettings()" /><span class="slider"></span></label>
     </div>
     <div class="toggle-row">
       <div><strong>Backdrop Blur</strong><div class="meta">Frosted Windows Acrylic blur</div></div>
@@ -1159,6 +1164,7 @@ async function loadSettings() {
   document.getElementById('sNotifyOy').value = s.notify_offset_y ?? 32;
   document.getElementById('sNotifyTheme').value = s.notify_theme || 'dark';
   document.getElementById('sNotifyRound').value = s.notify_round || 'small';
+  document.getElementById('sNotifyAnim').checked = s.notify_anim !== false;
   document.getElementById('sNotifyBlur').checked = s.notify_blur !== false;
   document.getElementById('sNotifyOpacity').value = s.notify_opacity ?? 88;
   document.getElementById('sNotifyDur').value = s.notify_duration_sec ?? 5;
@@ -1198,6 +1204,7 @@ async function saveSettings() {
     notify_offset_y: Number(document.getElementById('sNotifyOy').value),
     notify_theme: document.getElementById('sNotifyTheme').value,
     notify_round: document.getElementById('sNotifyRound').value,
+    notify_anim: document.getElementById('sNotifyAnim').checked,
     notify_blur: document.getElementById('sNotifyBlur').checked,
     notify_opacity: Number(document.getElementById('sNotifyOpacity').value),
     notify_duration_sec: Number(document.getElementById('sNotifyDur').value),
@@ -1247,7 +1254,7 @@ function updatePopupPreview() {
   const round = document.getElementById('sNotifyRound').value;
   const blur = document.getElementById('sNotifyBlur').checked;
   const op = Math.max(0.3, Math.min(1, Number(document.getElementById('sNotifyOpacity').value || 88) / 100));
-  const rMap = {none: '0px', small: '6px', round: '14px'};
+  const rMap = {none: '0px', small: '6px', round: '14px', pill: '36px'};
   const isLight = theme === 'light';
   pv.style.borderRadius = rMap[round] || '6px';
   pv.style.background = isLight ? `rgba(255,255,255,${op})` : `rgba(17,24,39,${op})`;

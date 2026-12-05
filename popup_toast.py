@@ -31,10 +31,7 @@ class _WINDOWCOMPOSITIONATTRIBDATA(ctypes.Structure):
     ]
 
 
-def _apply_style(hwnd: int, w: int, h: int, theme: str, blur: bool, opacity: float, corner: str):
-    """Apply physical corner clipping + optional Windows Acrylic backdrop blur."""
-    corner_px = {"none": 0, "small": 10, "round": 24}.get(corner, 10)
-    corner_dwm = {"none": 1, "round": 2, "small": 3}.get(corner, 3)
+def _set_region(hwnd: int, w: int, h: int, corner_px: int):
     try:
         gdi = ctypes.windll.gdi32
         usr = ctypes.windll.user32
@@ -45,6 +42,13 @@ def _apply_style(hwnd: int, w: int, h: int, theme: str, blur: bool, opacity: flo
         usr.SetWindowRgn(wt.HWND(hwnd), rgn, True)
     except Exception:
         pass
+
+
+def _apply_style(hwnd: int, w: int, h: int, theme: str, blur: bool, opacity: float, corner: str):
+    """Apply physical corner clipping + optional Windows Acrylic backdrop blur."""
+    corner_px = {"none": 0, "small": 10, "round": 24, "pill": min(w, h)}.get(corner, 10)
+    corner_dwm = {"none": 1, "round": 2, "pill": 2, "small": 3}.get(corner, 3)
+    _set_region(hwnd, w, h, corner_px)
     try:
         dwm = ctypes.windll.dwmapi
         if blur:
@@ -78,7 +82,8 @@ def _snooze_minutes(mins: float):
 
 def show_popup(title: str, body: str, accent: str = "#10b981", duration_ms: int = 5200,
                pos: str = "bottom-right", ox: int = 20, oy: int = 32,
-               theme: str = "dark", blur: bool = True, opacity: float = 0.88, corner: str = "small"):
+               theme: str = "dark", blur: bool = True, opacity: float = 0.88, corner: str = "small",
+               anim: bool = True):
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
@@ -109,27 +114,28 @@ def show_popup(title: str, body: str, accent: str = "#10b981", duration_ms: int 
     canvas = tk.Canvas(root, width=w, height=h, bg=bg_hex, highlightthickness=0, bd=0)
     canvas.pack(fill="both", expand=True)
 
-    canvas.create_rectangle(0, 0, w - 1, h - 1, outline=border_hex)
-    canvas.create_rectangle(11, 13, 15, h - 13, fill=accent, outline="")
+    pad_x = 32 if corner == "pill" else 26
+    canvas.create_rectangle(0, 0, w - 1, h - 1, outline=border_hex, tags="card")
+    bar_id = canvas.create_rectangle(pad_x - 15, h // 2, pad_x - 11, h // 2, fill=accent, outline="", tags="card")
 
-    canvas.create_text(26, 14, text=body, anchor="nw", fill=fg_hex, font=("Segoe UI Semibold", 10), width=w - 60)
-    canvas.create_text(w - 14, 12, text="✕", anchor="ne", fill=sub_hex, font=("Segoe UI", 8))
-    canvas.create_text(26, h - 13, text="🌿 " + title, anchor="sw", fill=sub_hex, font=("Segoe UI", 7))
+    canvas.create_text(pad_x, 14, text=body, anchor="nw", fill=fg_hex, font=("Segoe UI Semibold", 10), width=w - pad_x - 32)
+    canvas.create_text(w - 16, 12, text="✕", anchor="ne", fill=sub_hex, font=("Segoe UI", 8))
+    canvas.create_text(pad_x, h - 13, text="🌿 " + title, anchor="sw", fill=sub_hex, font=("Segoe UI", 7))
 
     sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
     mx, my = max(0, int(ox)), max(0, int(oy))
     if pos == "top-right":
-        x, target_y, start_y = sw - w - mx, my, my - 18
+        x, target_y, start_y = sw - w - mx, my, my - 16
     elif pos == "top-left":
-        x, target_y, start_y = mx, my, my - 18
+        x, target_y, start_y = mx, my, my - 16
     elif pos == "bottom-left":
-        x, target_y, start_y = mx, sh - h - my, sh - h - my + 18
+        x, target_y, start_y = mx, sh - h - my, sh - h - my + 16
     elif pos == "top-center":
-        x, target_y, start_y = (sw - w) // 2, my, my - 18
+        x, target_y, start_y = (sw - w) // 2, my, my - 16
     else:
-        x, target_y, start_y = sw - w - mx, sh - h - my, sh - h - my + 18
+        x, target_y, start_y = sw - w - mx, sh - h - my, sh - h - my + 16
 
-    root.geometry(f"{w}x{h}+{x}+{start_y}")
+    root.geometry(f"{w}x{h}+{x}+{start_y if anim else target_y}")
     root.update_idletasks()
     top_hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
     _apply_style(top_hwnd, w, h, theme, blur, opacity, corner)
@@ -137,39 +143,60 @@ def show_popup(title: str, body: str, accent: str = "#10b981", duration_ms: int 
     target_alpha = max(0.3, min(1.0, float(opacity)))
     closing = {"active": False}
 
-    def fade_out(step=8):
-        if blur or step <= 0:
+    def animate_out(step=1, total=7):
+        p = step / total
+        e = p * p  # smooth ease-in exit
+        cur_y = int(target_y + (start_y - target_y) * e)
+        half_bar = max(0, int(((h - 26) / 2) * (1 - e)))
+        try:
+            root.geometry(f"{w}x{h}+{x}+{cur_y}")
+            canvas.coords(bar_id, pad_x - 15, h // 2 - half_bar, pad_x - 11, h // 2 + half_bar)
+            if not blur:
+                root.attributes("-alpha", target_alpha * (1 - e))
+        except tk.TclError:
+            return
+        if step < total:
+            root.after(12, lambda: animate_out(step + 1, total))
+        else:
             try:
                 root.destroy()
             except tk.TclError:
                 pass
-            return
-        try:
-            root.attributes("-alpha", target_alpha * (step / 8.0))
-            root.after(18, lambda: fade_out(step - 1))
-        except tk.TclError:
-            pass
 
     def close(_=None):
         if closing["active"]:
             return
         closing["active"] = True
-        fade_out()
+        if anim:
+            animate_out()
+        else:
+            try:
+                root.destroy()
+            except tk.TclError:
+                pass
 
-    def animate_in(step=1, total=10):
-        t = 1 - (1 - step / total) ** 3
-        cur_y = int(start_y + (target_y - start_y) * t)
+    def animate_in(step=1, total=7):
+        p = step / total
+        e = 1 - (1 - p) ** 3  # fast cubic ease-out (~84ms)
+        cur_y = int(start_y + (target_y - start_y) * e)
+        half_bar = int(((h - 26) / 2) * e)
         try:
             root.geometry(f"{w}x{h}+{x}+{cur_y}")
+            canvas.coords(bar_id, pad_x - 15, h // 2 - half_bar, pad_x - 11, h // 2 + half_bar)
             if not blur:
-                root.attributes("-alpha", target_alpha * t)
+                root.attributes("-alpha", target_alpha * e)
         except tk.TclError:
             return
         if step < total:
-            root.after(15, lambda: animate_in(step + 1, total))
+            root.after(12, lambda: animate_in(step + 1, total))
 
     canvas.bind("<Button-1>", close)
-    root.after(10, animate_in)
+    if anim:
+        root.after(1, animate_in)
+    else:
+        canvas.coords(bar_id, pad_x - 15, 13, pad_x - 11, h - 13)
+        if not blur:
+            root.attributes("-alpha", target_alpha)
     root.after(duration_ms, close)
     root.mainloop()
 
@@ -251,6 +278,7 @@ if __name__ == "__main__":
     ap.add_argument("--blur", type=int, default=1)
     ap.add_argument("--opacity", type=float, default=0.88)
     ap.add_argument("--round", dest="corner", default="small")
+    ap.add_argument("--anim", type=int, default=1)
     args = ap.parse_args()
     show_popup(args.title, args.body, args.accent, args.ms, args.pos, args.ox, args.oy,
-               args.theme, bool(args.blur), args.opacity, args.corner)
+               args.theme, bool(args.blur), args.opacity, args.corner, bool(args.anim))
