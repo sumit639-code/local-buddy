@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Focus Buddy</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M52 10C28 10 12 24 12 46c0 3 1 6 2 8 2-8 9-16 20-23-7 7-13 15-16 23 20-2 36-18 34-44z' fill='%2310b981'/></svg>" />
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #10b981;
+    --primary-dark: #059669;
+    --indigo: #4f46e5;
+    --focused: #10b981;   --focused-bg: #ecfdf5;   --focused-fg: #047857;
+    --distracted: #ef4444;--distracted-bg: #fef2f2;--distracted-fg: #b91c1c;
+    --chilling: #f59e0b;  --chilling-bg: #fffbeb;  --chilling-fg: #b45309;
+    --away: #94a3b8;      --away-bg: #f1f5f9;      --away-fg: #475569;
+    --unknown: #8b5cf6;   --unknown-bg: #f5f3ff;   --unknown-fg: #6d28d9;
+    --shadow-sm: 0 1px 2px rgba(15,23,42,.04);
+    --shadow-md: 0 8px 24px -6px rgba(15,23,42,.07), 0 2px 6px rgba(15,23,42,.03);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 284px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; justify-content: space-between; }
+  .brand-left { display: flex; align-items: center; gap: 10px; }
+  .logo-dot {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: #fff; box-shadow: 0 4px 12px rgba(16,185,129,.25);
+  }
+  .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.3px; }
+  .pill {
+    font-size: 10px; padding: 3px 8px; border-radius: 999px; letter-spacing: .4px;
+    background: var(--focused-bg); color: var(--focused-fg); font-weight: 700;
+  }
+
+  .cam-box {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    aspect-ratio: 4/3;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .cam-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-placeholder {
+    color: #94a3b8; font-size: 12.5px; text-align: center; padding: 16px; line-height: 1.5;
+  }
+  .cam-badge {
+    position: absolute; top: 10px; left: 10px; font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 999px; letter-spacing: .4px;
+    background: rgba(255,255,255,.92); color: var(--text);
+    box-shadow: 0 2px 6px rgba(0,0,0,.12);
+  }
+
+  .live-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .state-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .state-tag { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
+  .meta { font-size: 12.5px; color: var(--muted); line-height: 1.5; word-break: break-word; }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 9px 13px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s ease;
+    font-family: inherit;
+  }
+  button:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  button.indigo { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+  button.indigo:hover { background: #4338ca; }
+  button.danger { background: var(--distracted-bg); border-color: #fecaca; color: var(--distracted-fg); }
+  button.danger:hover { background: #fee2e2; }
+  button.ok { background: var(--focused-bg); border-color: #a7f3d0; color: var(--focused-fg); }
+  button.ok:hover { background: #d1fae5; }
+
+  .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+  .nav button {
+    display: flex; align-items: center; gap: 10px;
+    text-align: left; background: transparent; border-color: transparent;
+    color: var(--muted); padding: 10px 12px; border-radius: 11px; font-size: 13.5px;
+  }
+  .nav button:hover { background: var(--surface-2); color: var(--text); }
+  .nav button.active {
+    background: var(--focused-bg); border-color: #bbf7d0; color: var(--focused-fg); font-weight: 700;
+  }
+  .nav svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .85; }
+
+  /* Main Area */
+  .main { flex: 1; padding: 30px 38px; overflow-y: auto; max-width: 1280px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
+  }
+  .topbar h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.4px; }
+  .topbar input[type="date"] {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 9px 14px; border-radius: 11px; font-family: inherit; font-size: 13px;
+    box-shadow: var(--shadow-sm); font-weight: 500;
+  }
+
+  .hero {
+    background: linear-gradient(120deg, #ffffff 0%, #ecfdf5 60%, #eef2ff 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 18px;
+    margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    box-shadow: var(--shadow-sm);
+  }
+  .hero h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.2px; color: var(--text); }
+  .hero p { margin: 2px 0 0 0; color: var(--muted); font-size: 12px; }
+  .goal-box {
+    min-width: 220px; background: var(--surface); padding: 8px 12px;
+    border-radius: 10px; border: 1px solid var(--border);
+  }
+  .progress { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .progress > div {
+    height: 100%; background: linear-gradient(90deg, #10b981, #34d399);
+    border-radius: 999px; transition: width .35s ease;
+  }
+
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 14px; text-align: center; box-shadow: var(--shadow-sm);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .card b { display: block; font-size: 24px; font-weight: 800; margin-bottom: 4px; letter-spacing: -.4px; }
+  .card span { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px 24px; margin-bottom: 22px; box-shadow: var(--shadow-sm);
+  }
+  .panel h3 { margin: 0 0 16px 0; font-size: 15.5px; font-weight: 700; letter-spacing: -.2px; }
+  .timeline { display: flex; height: 32px; border-radius: 10px; overflow: hidden; background: var(--surface-2); gap: 1px; }
+  .tl-seg { flex: 1; min-width: 2px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 11px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; }
+  tbody tr:hover { background: var(--bg); }
+  tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  }
+
+  .field { margin-bottom: 15px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+  input[type="text"], input[type="number"], input[type="time"], select, textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 9px 12px; border-radius: 10px; font-family: inherit; font-size: 13.5px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; background: var(--surface); border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(16,185,129,.15);
+  }
+  textarea { min-height: 84px; resize: vertical; }
+
+  /* Pill Switch */
+  .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+    border-radius: 999px; transition: .2s ease;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+    background: #fff; border-radius: 50%; transition: .2s ease; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .switch input:checked + .slider { background: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: .6; }
+  }
+  .fade-in { animation: fadeUp .22s cubic-bezier(.22,1,.36,1); }
+  .live-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 7px; animation: pulseDot 1.6s ease-in-out infinite;
+  }
+
+  .toast-msg {
+    position: fixed; bottom: 22px; right: 22px; background: #0f172a; color: #fff;
+    padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 500;
+    box-shadow: 0 12px 28px rgba(15,23,42,.22); display: none; z-index: 99;
+  }
+  /* Tutorial Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,.42);
+    backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
+    z-index: 120; padding: 20px;
+  }
+  .modal-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    width: 100%; max-width: 540px; padding: 26px 28px;
+    box-shadow: 0 24px 48px -12px rgba(15,23,42,.24);
+    animation: fadeUp .22s cubic-bezier(.22,1,.36,1);
+  }
+  .step-dots { display: flex; gap: 6px; margin-bottom: 16px; }
+  .step-dot { height: 6px; flex: 1; border-radius: 999px; background: var(--surface-2); transition: .2s; }
+  .step-dot.active { background: var(--primary); }
+  .guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 18px; }
+  .guide-item {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+  }
+  .guide-item b { display: block; font-size: 13px; margin-bottom: 3px; color: var(--text); }
+  .guide-item span { font-size: 12px; color: var(--muted); line-height: 1.4; display: block; }
+  .hidden { display: none !important; }
+  @media (max-width: 960px) {
+    body { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+    .main { padding: 20px; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-left">
+      <div class="logo-dot">🌿</div>
+      <h1>Focus Buddy</h1>
+    </div>
+    <span class="pill">LOCAL</span>
+  </div>
+
+  <div class="cam-box" id="camBox">
+    <img id="camImg" alt="Live camera" class="hidden" />
+    <div id="camPlaceholder" class="cam-placeholder">Camera waiting...</div>
+    <span id="camBadge" class="cam-badge">CAM</span>
+  </div>
+
+  <div class="live-card">
+    <div class="state-line">
+      <span style="display:flex;align-items:center;"><span id="liveDot" class="live-dot" style="background:var(--focused)"></span><span id="liveState" class="state-tag">—</span></span>
+      <span id="liveConf" class="meta">0%</span>
+    </div>
+    <div class="meta" id="liveApp">App: —</div>
+    <div class="meta" id="liveIdle">Idle: 0s · Source: —</div>
+  </div>
+
+  <div class="btn-row">
+    <button id="btnCamToggle" onclick="goAway()">Go Away (Cam OFF)</button>
+    <button id="btnPauseToggle" onclick="togglePause()">Pause All</button>
+  </div>
+  <button id="btnCalib" onclick="calibrateNow()">Calibrate to me (15s)</button>
+
+  <div class="live-card" id="sidebarTimerCard">
+    <div class="state-line" style="margin-bottom:4px;">
+      <strong style="font-size:12.5px;">⏱ Focus Timer</strong>
+      <span id="pomoBadge" class="meta" style="font-weight:700;">IDLE</span>
+    </div>
+    <div id="pomoTime" style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px;">25:00</div>
+    <div style="display:flex;gap:6px;">
+      <button class="primary" style="flex:1;padding:6px 8px;" onclick="pomoAction('start',25,5)">25/5</button>
+      <button style="padding:6px 8px;" onclick="pomoAction('start',50,10)">50/10</button>
+      <button style="padding:6px 8px;" onclick="pomoAction('break')">Break</button>
+      <button class="danger" style="padding:6px 8px;" onclick="pomoAction('stop')">■</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="active" onclick="showTab('overview', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      Overview
+    </button>
+    <button onclick="showTab('focus', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+      Focus Timer
+    </button>
+    <button onclick="showTab('goals', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+      Goals &amp; Apps
+    </button>
+    <button onclick="showTab('notify', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      Settings &amp; Roast
+    </button>
+    <button onclick="showTab('logs', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      Logs &amp; Resources
+    </button>
+    <button onclick="showTab('reports', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+      Reports &amp; Export
+    </button>
+    <button onclick="showTab('improve', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+      Improve &amp; Train
+    </button>
+    <button onclick="openGuide(0)" style="margin-top:8px;border:1px dashed var(--border);color:var(--indigo);">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      How to Use (Guide)
+    </button>
+  </nav>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div>
+      <h2 id="tabTitle">Overview</h2>
+      <div class="meta">100% offline · live updates every 1s</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <button onclick="openGuide(0)">? Quick Guide</button>
+      <input type="date" id="dayPicker" onchange="refreshAll()" />
+    </div>
+  </div>
+
+  <!-- TAB: OVERVIEW -->
+  <section id="tab-overview">
+    <div class="hero">
+      <div>
+        <h3 id="heroHeadline">Focus score 0%</h3>
+        <p id="heroSub">Tracking active apps, focus posture, and idle time locally.</p>
+      </div>
+      <div class="goal-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;gap:12px;">
+          <strong id="goalLabel">Goal: Deep Work</strong>
+          <span id="goalProgressTxt" style="font-weight:700;color:var(--focused-fg)">0 / 120m</span>
+        </div>
+        <div class="progress"><div id="goalProgressBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><b id="mFocused" style="color:var(--focused)">0m</b><span>Focused</span></div>
+      <div class="card"><b id="mDistracted" style="color:var(--distracted)">0m</b><span>Distracted</span></div>
+      <div class="card"><b id="mChilling" style="color:var(--chilling)">0m</b><span>Chilling</span></div>
+      <div class="card"><b id="mAway" style="color:var(--away)">0m</b><span>Away / Idle</span></div>
+      <div class="card"><b id="mUnknown" style="color:var(--unknown)">0m</b><span>Unknown</span></div>
+    </div>
+
+    <div class="panel">
+      <h3>Top Apps &amp; Websites</h3>
+      <div id="appPieWrap" style="display:flex;align-items:center;gap:24px;margin-bottom:16px;flex-wrap:wrap;"></div>
+      <table>
+        <thead><tr><th>App / Website</th><th>Time</th><th>Goal</th></tr></thead>
+        <tbody id="appsTable"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>Your Day Timeline</h3>
+      <div id="timeline" class="timeline"></div>
+      <div id="timelineEmpty" class="meta">No samples yet for this day.</div>
+      <div class="legend">
+        <span><i style="background:var(--focused)"></i>Focused</span>
+        <span><i style="background:var(--distracted)"></i>Distracted</span>
+        <span><i style="background:var(--chilling)"></i>Chilling</span>
+        <span><i style="background:var(--away)"></i>Away</span>
+        <span><i style="background:var(--unknown)"></i>Unknown</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Hour by Hour</h3>
+      <div id="hourlyChart"></div>
+    </div>
+  </section>
+
+  <!-- TAB: FOCUS TIMER -->
+  <section id="tab-focus" class="hidden">
+    <div class="grid2">
+      <div class="panel" style="text-align:center;padding:30px 24px;">
+        <span id="pomoPageBadge" class="pill" style="font-size:11px;">IDLE</span>
+        <div style="position:relative;width:196px;height:196px;margin:16px auto 10px;">
+          <svg width="196" height="196" viewBox="0 0 196 196">
+            <circle cx="98" cy="98" r="86" fill="none" stroke="var(--surface-2)" stroke-width="10"/>
+            <circle id="pomoRing" cx="98" cy="98" r="86" fill="none" stroke="var(--primary)" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="540.35" stroke-dashoffset="0"
+              transform="rotate(-90 98 98)" style="transition:stroke-dashoffset .4s ease;"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div id="pomoPageTime" style="font-size:44px;font-weight:800;letter-spacing:-1.5px;line-height:1;">25:00</div>
+            <div id="pomoPageCycles" class="meta" style="margin-top:6px;">0 cycles</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0;">
+          <button id="btnPomoStart" class="primary" onclick="startOrResumePomo()">Start Focus</button>
+          <button id="btnPomoPause" onclick="pomoAction('pause')">Pause</button>
+          <button class="indigo" onclick="startCustomPomo('break')">Break</button>
+          <button class="danger" onclick="pomoAction('stop')">Reset</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button onclick="setPomoPreset(25,5)">25 / 5 min</button>
+          <button onclick="setPomoPreset(50,10)">50 / 10 min</button>
+          <button onclick="setPomoPreset(90,15)">90 / 15 min</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Focus Timer &amp; Screen Overlay</h3>
+        <div class="grid2">
+          <div class="field"><label>Focus Duration (minutes)</label><input type="number" id="pFocusMins" value="25" min="1" max="180" /></div>
+          <div class="field"><label>Break Duration (minutes)</label><input type="number" id="pBreakMins" value="5" min="1" max="60" /></div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Take Break After Focus</strong><div class="meta">Automatically start break timer when a focus block finishes</div></div>
+          <label class="switch"><input type="checkbox" id="pAutoBreak" onchange="savePomoOpts()" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Show Timer in Sidebar</strong><div class="meta">Keep compact timer visible in the left sidebar</div></div>
+          <label class="switch"><input type="checkbox" id="pShowSidebar" onchange="savePomoOpts()" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Floating Screen Overlay</strong><div class="meta">Rounded always-on-top mini timer pill on your screen</div></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="pOverlay" onchange="savePomoOpts()" /><span class="slider"></span></label>
+            <button class="ok" onclick="pomoAction('overlay')">Open Overlay</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: GOALS -->
+  <section id="tab-goals" class="hidden">
+    <div class="grid2">
+      <div class="panel">
+        <h3>Create / Edit Goal</h3>
+        <input type="hidden" id="gId" />
+        <div class="field"><label>Goal Name</label><input type="text" id="gName" placeholder="e.g. Build Focus Buddy" /></div>
+        <div class="field"><label>Daily Target (minutes)</label><input type="number" id="gTarget" value="120" min="5" max="720" /></div>
+        <div class="field"><label>Allowed / Target Apps &amp; Websites (comma-separated)</label>
+          <textarea id="gAllowed" placeholder="Code.exe, WindowsTerminal.exe, github, localhost, docs"></textarea></div>
+        <div class="field"><label>Distracting / Blocked Apps &amp; Websites (comma-separated)</label>
+          <textarea id="gBlocked" placeholder="youtube, reddit, instagram, twitter, discord, steam"></textarea></div>
+        <div style="display:flex;gap:10px;">
+          <button class="primary" onclick="saveGoal()">Save &amp; Activate Goal</button>
+          <button onclick="resetGoalForm()">New Goal</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Saved Goals</h3>
+        <div id="goalsList"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Per-App &amp; Website Daily Time Limits</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <input type="text" id="limPat" placeholder="e.g. youtube.com, reddit, discord" style="flex:2;min-width:200px;" />
+        <input type="number" id="limMins" value="30" min="1" max="600" style="width:110px;" />
+        <button class="primary" onclick="saveLimit()">Add Daily Limit</button>
+      </div>
+      <div id="limitsList"></div>
+    </div>
+  </section>
+
+  <!-- TAB: SETTINGS & ROAST -->
+  <section id="tab-notify" class="hidden">
+    <div id="unsavedBar" class="panel hidden" style="position:sticky;top:12px;z-index:40;background:#fffbeb;border-color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;">
+      <strong style="color:#92400e;font-size:13.5px;">You have unsaved settings changes</strong>
+      <div style="display:flex;gap:8px;">
+        <button onclick="loadSettings()">Discard</button>
+        <button class="primary" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Camera, Power &amp; Notification Triggers</h3>
+        <div class="toggle-row">
+          <div><strong>Enable Camera Feature</strong><div class="meta">Turn off for 0% camera/MediaPipe App-Only mode</div></div>
+          <label class="switch"><input type="checkbox" id="sCamEnabled" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Ask About Camera on Startup</strong><div class="meta">Show startup prompt when launching Focus Buddy</div></div>
+          <label class="switch"><input type="checkbox" id="sAskCam" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Start Focus Buddy with Windows</strong><div class="meta">Launch silently into tray when you sign in</div></div>
+          <label class="switch"><input type="checkbox" id="sAutoStart" onchange="toggleAutoStart(this.checked)" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Camera Auto-Sleep Idle (s)</strong><div class="meta">Auto-sleep webcam when idle + no face for N seconds</div></div>
+          <input type="number" id="sIdleSleep" style="width:86px" min="15" max="600" />
+        </div>
+        <div class="toggle-row">
+          <div><strong>Enable Windows Notifications</strong><div class="meta">Master switch for all alerts</div></div>
+          <label class="switch"><input type="checkbox" id="sNotifyEnabled" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row" style="flex-wrap:wrap;">
+          <div><strong>Snooze Alerts</strong><div class="meta">Pause notifications temporarily</div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button onclick="snoozeAlerts(1)">1m</button>
+            <button onclick="snoozeAlerts(5)">5m</button>
+            <button onclick="snoozeAlerts(15)">15m</button>
+            <button onclick="snoozeAlerts(0)">Resume</button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Play Notification Sound</strong><div class="meta">Current: <code id="sSoundName">notify.wav</code> (or replace in <code>sounds/</code>)</div></div>
+          <label class="switch"><input type="checkbox" id="sSoundEnabled" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row" style="flex-wrap:wrap;">
+          <input type="file" id="soundFile" accept=".wav,.mp3" style="flex:1;min-width:170px;font-size:12px;" />
+          <div style="display:flex;gap:8px;">
+            <button onclick="uploadSound()">Upload Sound</button>
+            <button onclick="testSound()">Test Sound</button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Notification Style</strong><div class="meta">Floating popup, Windows Toast, or both</div></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="sNotifyStyle" style="width:145px" onchange="saveSettings()">
+              <option value="popup">Floating Popup</option>
+              <option value="toast">Windows Toast</option>
+              <option value="both">Both</option>
+            </select>
+            <button onclick="openStyleModal()">Customize</button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Tone</strong><div class="meta">Roast, Direct, Gentle, or Custom</div></div>
+          <select id="sNotifyTone" style="width:165px" onchange="saveSettings()">
+            <option value="roast">Roast</option>
+            <option value="direct">Direct</option>
+            <option value="gentle">Gentle</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div><strong>On Distracting App / Site</strong><div class="meta">Delay (s) before first alert</div></div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="sOnDistApp" /><span class="slider"></span></label>
+            <input type="number" id="sDistAppDelay" style="width:72px" min="2" max="300" />
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Repeat Distraction Alert (s)</strong><div class="meta">60 = remind every 1 min while on blocked site (0 = once)</div></div>
+          <input type="number" id="sDistAppRepeat" style="width:86px" min="0" max="3600" />
+        </div>
+        <div class="toggle-row">
+          <div><strong>On Looking Away (Camera)</strong><div class="meta">Delay (s) before alerting</div></div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="sOnDistCam" /><span class="slider"></span></label>
+            <input type="number" id="sDistCamDelay" style="width:72px" min="2" max="300" />
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>On Welcome Back</strong><div class="meta">Min away/distracted (s) before greeting</div></div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="sOnReturn" /><span class="slider"></span></label>
+            <input type="number" id="sReturnMin" style="width:72px" min="2" max="300" />
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>On Stepped Away</strong><div class="meta">Alert after N seconds away</div></div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="sOnAway" /><span class="slider"></span></label>
+            <input type="number" id="sAwayDelay" style="width:72px" min="10" max="600" />
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>On Goal Target Hit</strong><div class="meta">Celebrate when daily goal is reached</div></div>
+          <label class="switch"><input type="checkbox" id="sOnGoalHit" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Notification Cooldown (s)</strong></div>
+          <input type="number" id="sCooldown" style="width:86px" min="5" max="600" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Custom Templates &amp; Roast Lines</h3>
+        <div class="meta" style="margin-bottom:12px">Placeholders: <code>{site}</code>, <code>{app}</code>, <code>{duration}</code>, <code>{goal}</code>, <code>{state}</code></div>
+        <div class="field"><label>Custom: Distracting App / Site</label><input type="text" id="tDistApp" /></div>
+        <div class="field"><label>Custom: Looking Away (Camera)</label><input type="text" id="tDistCam" /></div>
+        <div class="field"><label>Custom: Welcome Back</label><input type="text" id="tReturn" /></div>
+        <div class="field"><label>Custom: Away</label><input type="text" id="tAway" /></div>
+        <div class="field"><label>Roast Lines (one per line, used when Tone = Roast)</label>
+          <textarea id="sRoastLines" style="min-height:124px"></textarea></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="primary" onclick="saveSettings()">Save All Settings</button>
+          <button onclick="testNotify('distracted_app')">Test App Roast</button>
+          <button onclick="testNotify('return')">Test Welcome Back</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: LOGS & RESOURCES -->
+  <section id="tab-logs" class="hidden">
+    <div class="cards" id="resCards">
+      <div class="card"><b id="rRam" style="color:var(--indigo)">—</b><span id="rRamSub">RAM Used</span></div>
+      <div class="card"><b id="rCpu" style="color:var(--focused)">—</b><span id="rThreads">CPU %</span></div>
+      <div class="card"><b id="rCam" style="color:var(--text)">—</b><span>Camera Engine</span></div>
+      <div class="card"><b id="rDb" style="color:var(--unknown)">—</b><span id="rRows">Database</span></div>
+      <div class="card"><b id="rThumbs" style="color:var(--chilling)">—</b><span id="rThumbCnt">Thumbnails</span></div>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0">Activity Intervals</h3>
+        <select id="logFilter" style="width:200px" onchange="loadLogs()">
+          <option value="all">All States</option>
+          <option value="away_distracted">Away &amp; Distracted</option>
+          <option value="focused">Focused</option>
+          <option value="chilling">Chilling</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>From</th><th>To</th><th>Duration</th><th>State</th><th>App / Website</th><th>Flags</th></tr></thead>
+        <tbody id="segTable"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>Sleep / Wake &amp; Notification Events</h3>
+      <table>
+        <thead><tr><th>Time</th><th>Kind</th><th>App / Site</th><th>Duration</th><th>Message</th></tr></thead>
+        <tbody id="evTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB: REPORTS & EXPORT -->
+  <section id="tab-reports" class="hidden">
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div style="display:flex;gap:8px;">
+        <button id="btnRepWeek" class="primary" onclick="loadReport('week')">Last 7 Days</button>
+        <button id="btnRepMonth" onclick="loadReport('month')">Last 30 Days</button>
+      </div>
+      <button class="ok" onclick="downloadCsv()">Download CSV Export</button>
+    </div>
+    <div class="cards">
+      <div class="card"><b id="repScore" style="color:var(--primary)">0%</b><span>Avg Focus Score</span></div>
+      <div class="card"><b id="repFocused" style="color:var(--focused)">0m</b><span>Total Focused</span></div>
+      <div class="card"><b id="repDistracted" style="color:var(--distracted)">0m</b><span>Total Distracted</span></div>
+      <div class="card"><b id="repAway" style="color:var(--away)">0m</b><span>Total Away</span></div>
+      <div class="card"><b id="repGoal" style="color:var(--indigo)">0m</b><span>On-Goal Time</span></div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Daily Focus Breakdown</h3>
+        <div id="repDays"></div>
+      </div>
+      <div class="panel">
+        <h3>Top Apps &amp; Websites (Period)</h3>
+        <table>
+          <thead><tr><th>App / Website</th><th>Total Time</th></tr></thead>
+          <tbody id="repApps"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: IMPROVE & TRAIN -->
+  <section id="tab-improve" class="hidden">
+    <div class="grid2">
+      <div class="panel">
+        <h3>Needs Improvement (<span id="impSummary">0s</span>)</h3>
+        <div id="impList" class="meta">Loading...</div>
+      </div>
+      <div>
+        <div class="panel">
+          <h3>Label Time Range</h3>
+          <div class="grid2">
+            <div class="field"><label>From</label><input type="time" id="lblFrom" value="09:00" /></div>
+            <div class="field"><label>To</label><input type="time" id="lblTo" value="10:00" /></div>
+          </div>
+          <div class="field"><label>State</label>
+            <select id="lblState">
+              <option value="focused">focused</option>
+              <option value="distracted">distracted</option>
+              <option value="chilling">chilling</option>
+              <option value="away">away</option>
+            </select>
+          </div>
+          <button class="primary" onclick="applyRangeLabel()">Apply Label</button>
+        </div>
+        <div class="panel">
+          <h3>Train Personal Model</h3>
+          <label style="display:flex;gap:10px;align-items:center;font-size:13.5px;margin-bottom:14px;">
+            <input type="checkbox" id="chkFromRules" style="width:16px;height:16px;accent-color:var(--primary);" />
+            Also use rule-based guesses for unlabeled rows
+          </label>
+          <button class="ok" onclick="trainModel()">Train Model Now</button>
+          <pre id="trainOut" class="meta" style="margin-top:12px;white-space:pre-wrap;"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toastMsg" class="toast-msg"></div>
+
+<div id="styleModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeStyleModal()">
+  <div class="modal-card" style="max-width:500px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:18px;">Customize Popup Notification</h3>
+      <button onclick="closeStyleModal()" style="padding:4px 9px;border:none;background:transparent;color:var(--muted);">✕</button>
+    </div>
+
+    <div style="background:linear-gradient(135deg,#334155,#0f172a);padding:18px;border-radius:12px;margin-bottom:14px;display:flex;justify-content:center;">
+      <div id="popupPreview" style="width:100%;max-width:340px;padding:12px 16px;display:flex;gap:12px;align-items:stretch;border:1px solid #334155;">
+        <div style="width:4px;background:#ef4444;border-radius:2px;flex-shrink:0;"></div>
+        <div style="flex:1;">
+          <div id="pvBody" style="font-size:13px;font-weight:600;margin-bottom:6px;">YouTube? Bold move pretending that finishes 'Deep Work'.</div>
+          <div id="pvSub" style="font-size:10px;opacity:.7;">🌿 Focus Buddy · Distraction Alert</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div><strong>Position</strong></div>
+      <select id="sNotifyPos" style="width:165px" onchange="syncPosUi(); saveSettings();">
+        <option value="bottom-right">Bottom Right</option>
+        <option value="top-right">Top Right</option>
+        <option value="top-center">Top Center</option>
+        <option value="top-left">Top Left</option>
+        <option value="bottom-left">Bottom Left</option>
+      </select>
+    </div>
+    <div class="toggle-row">
+      <div><strong>Spacing (px)</strong><div class="meta" id="posHint">Horizontal (side) &amp; vertical (top/bottom)</div></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="meta">X</span><input type="number" id="sNotifyOx" style="width:66px" min="0" max="600" onchange="saveSettings()" />
+        <span class="meta">Y</span><input type="number" id="sNotifyOy" style="width:66px" min="0" max="600" onchange="saveSettings()" />
+      </div>
+    </div>
+    <div class="toggle-row">
+      <div><strong>Theme &amp; Corners</strong></div>
+      <div style="display:flex;gap:8px;">
+        <select id="sNotifyTheme" style="width:90px" onchange="saveSettings()">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+        <select id="sNotifyRound" style="width:104px" onchange="saveSettings()">
+          <option value="none">Sharp</option>
+          <option value="small">Small</option>
+          <option value="round">Rounded</option>
+        </select>
+      </div>
+    </div>
+    <div class="toggle-row">
+      <div><strong>Backdrop Blur</strong><div class="meta">Frosted Windows Acrylic blur</div></div>
+      <label class="switch"><input type="checkbox" id="sNotifyBlur" onchange="saveSettings()" /><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <div><strong>Opacity (%) &amp; Duration (s)</strong></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="number" id="sNotifyOpacity" style="width:66px" min="30" max="100" onchange="saveSettings()" />
+        <span class="meta">%</span>
+        <input type="number" id="sNotifyDur" style="width:62px" min="2" max="30" onchange="saveSettings()" />
+        <span class="meta">s</span>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button onclick="testNotify('distracted_app')">Test Live Popup</button>
+      <button class="primary" onclick="closeStyleModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="guideModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeGuide()">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span class="pill" id="guideStepBadge">STEP 1 OF 4</span>
+      <button onclick="closeGuide()" style="padding:4px 9px;border:none;background:transparent;color:var(--muted);">✕</button>
+    </div>
+    <div class="step-dots">
+      <div class="step-dot" id="gd0"></div>
+      <div class="step-dot" id="gd1"></div>
+      <div class="step-dot" id="gd2"></div>
+      <div class="step-dot" id="gd3"></div>
+    </div>
+    <h3 id="guideTitle" style="margin:0 0 6px 0;font-size:20px;"></h3>
+    <p id="guideDesc" class="meta" style="font-size:13.5px;margin:0;"></p>
+    <div id="guideCards" class="guide-grid"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer;">
+        <input type="checkbox" id="guideDontShow" style="width:15px;height:15px;accent-color:var(--primary);" />
+        Don't show automatically on open
+      </label>
+      <div style="display:flex;gap:8px;">
+        <button id="guidePrev" onclick="stepGuide(-1)">Back</button>
+        <button id="guideAction" class="ok" onclick="jumpFromGuide()">Open Tab</button>
+        <button id="guideNext" class="primary" onclick="stepGuide(1)">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  focused: {dot:'#10b981', bg:'#ecfdf5', fg:'#047857'},
+  distracted: {dot:'#ef4444', bg:'#fef2f2', fg:'#b91c1c'},
+  chilling: {dot:'#f59e0b', bg:'#fffbeb', fg:'#b45309'},
+  away: {dot:'#94a3b8', bg:'#f1f5f9', fg:'#475569'},
+  unknown: {dot:'#8b5cf6', bg:'#f5f3ff', fg:'#6d28d9'},
+  paused: {dot:'#94a3b8', bg:'#f1f5f9', fg:'#475569'},
+};
+let currentTab = 'overview';
+let camEnabled = true, isPaused = false;
+
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+document.getElementById('dayPicker').value = todayIso();
+
+function toast(msg) {
+  const el = document.getElementById('toastMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tTimer);
+  window._tTimer = setTimeout(() => el.style.display = 'none', 3200);
+}
+
+function showTab(name, btn) {
+  currentTab = name;
+  document.querySelectorAll('main > section').forEach(s => { s.classList.add('hidden'); s.classList.remove('fade-in'); });
+  const target = document.getElementById('tab-' + name);
+  target.classList.remove('hidden'); void target.offsetWidth; target.classList.add('fade-in');
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const titles = {overview:'Overview', focus:'Focus Timer', goals:'Goals & Apps', notify:'Settings & Roast', logs:'Logs & Resources', reports:'Reports & Export', improve:'Improve & Train'};
+  document.getElementById('tabTitle').textContent = titles[name] || name;
+  if (name === 'focus') refreshLive();
+  if (name === 'goals') { loadGoals(); loadLimits(); }
+  if (name === 'notify') loadSettings();
+  if (name === 'logs') loadLogs();
+  if (name === 'reports') loadReport(_repRange);
+  if (name === 'improve') loadImprove();
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+let _liveBusy = false;
+async function refreshLive() {
+  if (_liveBusy) return;
+  _liveBusy = true;
+  try {
+    const day = document.getElementById('dayPicker').value || todayIso();
+    const data = await api('/api/live?day=' + encodeURIComponent(day));
+    const l = data.live, s = data.summary, g = data.goal;
+
+  camEnabled = l.camera_enabled;
+  isPaused = l.tracking_paused;
+
+  const btnCam = document.getElementById('btnCamToggle');
+  btnCam.textContent = !camEnabled ? 'Camera Disabled' : l.camera_status === 'sleep' ? 'Away (Move mouse)' : 'Go Away (Cam OFF)';
+  btnCam.className = l.camera_status === 'sleep' ? 'ok' : '';
+  document.getElementById('btnCalib').classList.toggle('hidden', !camEnabled);
+
+  const btnPause = document.getElementById('btnPauseToggle');
+  btnPause.textContent = isPaused ? 'Resume All' : 'Pause All';
+  btnPause.className = isPaused ? 'primary' : 'danger';
+
+  const camBox = document.getElementById('camBox');
+  const img = document.getElementById('camImg'), ph = document.getElementById('camPlaceholder');
+  camBox.style.aspectRatio = camEnabled ? '4/3' : 'auto';
+  camBox.style.minHeight = camEnabled ? '' : '64px';
+  if (camEnabled && l.has_frame && l.camera_status === 'on') {
+    img.src = '/api/live.jpg?t=' + Date.now();
+    img.classList.remove('hidden'); ph.classList.add('hidden');
+  } else {
+    img.classList.add('hidden'); ph.classList.remove('hidden');
+    ph.textContent = !camEnabled ? 'App-Only Mode (Camera OFF in Settings)' :
+                     l.camera_status === 'sleep' ? 'Camera sleeping — move mouse to wake' :
+                     l.camera_status === 'paused' ? 'Tracking paused' : 'Waiting for camera...';
+  }
+  document.getElementById('camBadge').textContent = 'CAM: ' + (l.camera_status || '—').toUpperCase();
+
+  const st = (l.state || 'unknown').toLowerCase();
+  const pal = COLORS[st] || COLORS.unknown;
+  const stEl = document.getElementById('liveState');
+  stEl.textContent = st.toUpperCase();
+  stEl.style.color = pal.fg;
+  document.getElementById('liveDot').style.background = pal.dot;
+  document.getElementById('liveConf').textContent = Math.round((l.conf || 0) * 100) + '%';
+  document.getElementById('liveApp').textContent = 'App: ' + (l.site || l.app || '—');
+  document.getElementById('liveIdle').textContent = `Idle: ${Math.round(l.idle_sec || 0)}s · Source: ${l.source || '—'}` + (l.snooze_secs > 0 ? ` · Snoozed ${l.snooze_secs}s` : '');
+  if (l.pomo) {
+    const pm = l.pomo;
+    window._pomo = pm;
+    const totalSecs = (pm.state === 'break' ? pm.break_mins : pm.focus_mins) * 60;
+    const secs = pm.state === 'idle' ? pm.focus_mins * 60 : pm.remaining_secs;
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    const lbl = pm.paused ? 'PAUSED' : pm.state.toUpperCase();
+    document.getElementById('pomoTime').textContent = `${mm}:${ss}`;
+    document.getElementById('pomoBadge').textContent = lbl + (pm.cycles ? ` · ${pm.cycles}x` : '');
+    document.getElementById('sidebarTimerCard').classList.toggle('hidden', !pm.show_sidebar);
+    document.getElementById('pomoPageTime').textContent = `${mm}:${ss}`;
+    document.getElementById('pomoPageBadge').textContent = lbl;
+    document.getElementById('pomoPageCycles').textContent = `${pm.cycles} cycles completed`;
+    const ring = document.getElementById('pomoRing');
+    if (ring) {
+      const circ = 540.35;
+      const frac = pm.state === 'idle' ? 1 : Math.max(0, Math.min(1, secs / Math.max(1, totalSecs)));
+      ring.style.strokeDashoffset = (circ * (1 - frac)).toFixed(2);
+      ring.style.stroke = pm.paused ? 'var(--chilling)' : (pm.state === 'break' ? 'var(--indigo)' : 'var(--primary)');
+    }
+    document.getElementById('btnPomoStart').textContent = pm.paused ? 'Resume' : 'Start Focus';
+    document.getElementById('btnPomoPause').disabled = pm.state === 'idle' || pm.paused;
+    if (document.activeElement?.id !== 'pFocusMins') document.getElementById('pFocusMins').value = pm.focus_mins;
+    if (document.activeElement?.id !== 'pBreakMins') document.getElementById('pBreakMins').value = pm.break_mins;
+    document.getElementById('pAutoBreak').checked = !!pm.auto_break;
+    document.getElementById('pShowSidebar').checked = !!pm.show_sidebar;
+    document.getElementById('pOverlay').checked = !!pm.overlay;
+  }
+
+  if (currentTab === 'overview') {
+    document.getElementById('heroHeadline').textContent = `Focus score ${s.score}%`;
+    document.getElementById('heroSub').textContent = s.longest_min
+      ? `Longest focus streak: ${s.longest_min} min` + (s.worst_hour !== null ? ` · Most distractions around ${s.worst_hour}:00` : '')
+      : 'Tracking apps, focus posture, and idle time locally.';
+    const gName = g ? g.name : 'No active goal', gTarget = g ? g.target_mins : 120;
+    const gMins = s.on_goal_mins || 0;
+    document.getElementById('goalLabel').textContent = 'Goal: ' + gName;
+    document.getElementById('goalProgressTxt').textContent = `${gMins} / ${gTarget}m`;
+    document.getElementById('goalProgressBar').style.width = Math.min(100, Math.round(100 * gMins / Math.max(1, gTarget))) + '%';
+
+    document.getElementById('mFocused').textContent = s.mins.focused + 'm';
+    document.getElementById('mDistracted').textContent = s.mins.distracted + 'm';
+    document.getElementById('mChilling').textContent = s.mins.chilling + 'm';
+    document.getElementById('mAway').textContent = s.mins.away + 'm';
+    document.getElementById('mUnknown').textContent = s.mins.unknown + 'm';
+
+    const tl = document.getElementById('timeline'), tlEmpty = document.getElementById('timelineEmpty');
+    if (s.timeline.length) {
+      tlEmpty.classList.add('hidden');
+      tl.innerHTML = s.timeline.map(x => `<div class="tl-seg" title="${x.time} · ${x.state}" style="background:${(COLORS[x.state]||COLORS.unknown).dot}"></div>`).join('');
+    } else {
+      tl.innerHTML = ''; tlEmpty.classList.remove('hidden');
+    }
+
+    const hc = document.getElementById('hourlyChart');
+    if (s.hourly.length) {
+      hc.innerHTML = s.hourly.map(h => {
+        const tot = Math.max(1, h.focused + h.distracted + h.chilling + h.away + h.unknown);
+        const segs = ['focused','distracted','chilling','away','unknown'].map(k =>
+          h[k] ? `<div style="width:${(100*h[k]/tot).toFixed(1)}%;background:${COLORS[k].dot}" title="${k}: ${h[k]}m"></div>` : ''
+        ).join('');
+        return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12.5px;">
+          <span style="width:40px;color:var(--muted)">${String(h.hour).padStart(2,'0')}:00</span>
+          <div style="flex:1;height:14px;background:var(--surface-2);border-radius:6px;overflow:hidden;display:flex">${segs}</div>
+          <span style="width:36px;text-align:right;color:var(--muted)">${tot}m</span>
+        </div>`;
+      }).join('');
+    } else {
+      hc.innerHTML = '<div class="meta">No hourly data yet.</div>';
+    }
+
+    const PIE_COLORS = ['#10b981','#4f46e5','#f59e0b','#ef4444','#06b6d4','#8b5cf6','#ec4899','#64748b'];
+    const fmtMins = m => m >= 60 ? `${Math.floor(m/60)}h ${Math.round(m%60)}m` : `${m}m`;
+    const pieWrap = document.getElementById('appPieWrap');
+    if (s.apps.length) {
+      const topApps = s.apps.slice(0, 7);
+      const totalSecs = Math.max(1, topApps.reduce((acc, a) => acc + a.secs, 0));
+      let offset = 0;
+      const r = 42, cx = 56, cy = 56, circ = 2 * Math.PI * r;
+      const slices = topApps.map((a, idx) => {
+        const frac = a.secs / totalSecs;
+        const len = frac * circ;
+        const col = PIE_COLORS[idx % PIE_COLORS.length];
+        const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(a.site)}: ${fmtMins(a.mins)} (${Math.round(frac*100)}%)</title></circle>`;
+        offset += len;
+        return {seg, col, a, pct: Math.round(frac * 100)};
+      });
+      const svg = `<svg width="112" height="112" viewBox="0 0 112 112" style="flex-shrink:0">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="18"/>
+        ${slices.map(x => x.seg).join('')}
+        <text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${fmtMins(Math.round(totalSecs/6)/10)}</text>
+      </svg>`;
+      const leg = `<div style="flex:1;min-width:160px;display:flex;flex-direction:column;gap:5px;">
+        ${slices.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="display:flex;align-items:center;gap:6px;"><i style="width:8px;height:8px;border-radius:2px;background:${x.col};display:inline-block"></i>${esc(x.a.site)}</span>
+          <span style="color:var(--muted);font-weight:600;">${fmtMins(x.a.mins)} (${x.pct}%)</span>
+        </div>`).join('')}
+      </div>`;
+      pieWrap.innerHTML = svg + leg;
+    } else {
+      pieWrap.innerHTML = '';
+    }
+
+    const at = document.getElementById('appsTable');
+    at.innerHTML = s.apps.length ? s.apps.map(a => {
+      const p = a.category === 'blocked' ? COLORS.distracted : a.category === 'allowed' ? COLORS.focused : COLORS.away;
+      return `<tr><td><strong>${esc(a.site)}</strong> <span class="meta">(${esc(a.app)})</span></td><td>${fmtMins(a.mins)}</td><td><span class="badge" style="background:${p.bg};color:${p.fg}">${a.category}</span></td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="meta">No app data yet.</td></tr>';
+  }
+  } catch (e) {
+    document.getElementById('liveIdle').textContent = 'Reconnecting to Focus Buddy...';
+  } finally {
+    _liveBusy = false;
+  }
+}
+
+function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function goAway() {
+  if (!camEnabled) { toast('Camera feature is disabled in Settings'); return; }
+  await api('/api/control', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({go_away: true})});
+  toast('Camera OFF & Away — move mouse or click to turn camera back ON');
+  refreshLive();
+}
+async function togglePause() {
+  await api('/api/control', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({tracking_paused: !isPaused})});
+  toast(!isPaused ? 'Tracking paused' : 'Tracking resumed');
+  refreshLive();
+}
+async function calibrateNow() {
+  const r = await api('/api/calibrate', {method:'POST'});
+  toast(r.msg || 'Done');
+}
+
+async function loadGoals() {
+  const r = await api('/api/goals');
+  document.getElementById('goalsList').innerHTML = r.goals.map(g => `
+    <div class="live-card" style="margin-bottom:12px;">
+      <div class="state-line">
+        <strong>${esc(g.name)} (${g.target_mins}m)</strong>
+        <span class="badge" style="background:${g.active?COLORS.focused.bg:COLORS.away.bg};color:${g.active?COLORS.focused.fg:COLORS.away.fg}">${g.active?'ACTIVE':'SAVED'}</span>
+      </div>
+      <div class="meta">Allowed: ${esc(g.allowed || 'any')}</div>
+      <div class="meta" style="margin-bottom:10px">Blocked: ${esc(g.blocked || 'none')}</div>
+      <div style="display:flex;gap:8px;">
+        ${g.active ? '' : `<button class="ok" onclick="activateGoal(${g.id})">Activate</button>`}
+        <button onclick='editGoal(${JSON.stringify(g)})'>Edit</button>
+        <button class="danger" onclick="deleteGoal(${g.id})">Delete</button>
+      </div>
+    </div>`).join('');
+}
+function editGoal(g) {
+  document.getElementById('gId').value = g.id;
+  document.getElementById('gName').value = g.name;
+  document.getElementById('gTarget').value = g.target_mins;
+  document.getElementById('gAllowed').value = g.allowed;
+  document.getElementById('gBlocked').value = g.blocked;
+}
+function resetGoalForm() {
+  document.getElementById('gId').value = '';
+  document.getElementById('gName').value = '';
+  document.getElementById('gTarget').value = 120;
+  document.getElementById('gAllowed').value = '';
+  document.getElementById('gBlocked').value = '';
+}
+async function saveGoal() {
+  const id = document.getElementById('gId').value;
+  await api('/api/goals', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      id: id ? Number(id) : null,
+      name: document.getElementById('gName').value || 'Deep Work',
+      target_mins: Number(document.getElementById('gTarget').value || 120),
+      allowed: document.getElementById('gAllowed').value,
+      blocked: document.getElementById('gBlocked').value,
+      active: true
+    })
+  });
+  toast('Goal saved & activated');
+  resetGoalForm(); loadGoals(); refreshLive();
+}
+async function activateGoal(id) { await api(`/api/goals/${id}/activate`, {method:'POST'}); loadGoals(); refreshLive(); }
+async function deleteGoal(id) { await api(`/api/goals/${id}`, {method:'DELETE'}); loadGoals(); refreshLive(); }
+
+async function loadSettings() {
+  document.getElementById('unsavedBar').classList.add('hidden');
+  const s = await api('/api/settings');
+  try {
+    const a = await api('/api/autostart');
+    document.getElementById('sAutoStart').checked = !!a.enabled;
+  } catch (e) {}
+  document.getElementById('sCamEnabled').checked = !!s.camera_enabled;
+  document.getElementById('sAskCam').checked = s.ask_camera_on_start !== false;
+  document.getElementById('sIdleSleep').value = s.idle_sleep_sec ?? 60;
+  document.getElementById('sNotifyEnabled').checked = !!s.notify_enabled;
+  document.getElementById('sSoundEnabled').checked = s.notify_sound_enabled !== false;
+  document.getElementById('sSoundName').textContent = s.notify_sound_file || 'notify.wav';
+  document.getElementById('sNotifyStyle').value = s.notify_style || 'popup';
+  document.getElementById('sNotifyPos').value = s.notify_position || 'bottom-right';
+  document.getElementById('sNotifyOx').value = s.notify_offset_x ?? 20;
+  document.getElementById('sNotifyOy').value = s.notify_offset_y ?? 32;
+  document.getElementById('sNotifyTheme').value = s.notify_theme || 'dark';
+  document.getElementById('sNotifyRound').value = s.notify_round || 'small';
+  document.getElementById('sNotifyBlur').checked = s.notify_blur !== false;
+  document.getElementById('sNotifyOpacity').value = s.notify_opacity ?? 88;
+  document.getElementById('sNotifyDur').value = s.notify_duration_sec ?? 5;
+  syncPosUi();
+  document.getElementById('sNotifyTone').value = s.notify_tone || 'roast';
+  document.getElementById('sOnDistApp').checked = !!s.notify_on_distracted_app;
+  document.getElementById('sDistAppDelay').value = s.distracted_app_delay_sec ?? 3;
+  document.getElementById('sDistAppRepeat').value = s.distracted_app_repeat_sec ?? 60;
+  document.getElementById('sOnDistCam').checked = !!s.notify_on_distracted_cam;
+  document.getElementById('sDistCamDelay').value = s.distracted_cam_delay_sec ?? 12;
+  document.getElementById('sOnReturn').checked = !!s.notify_on_return;
+  document.getElementById('sReturnMin').value = s.return_min_sec ?? 5;
+  document.getElementById('sOnAway').checked = !!s.notify_on_away;
+  document.getElementById('sAwayDelay').value = s.away_delay_sec ?? 60;
+  document.getElementById('sOnGoalHit').checked = !!s.notify_on_goal_hit;
+  document.getElementById('sCooldown').value = s.notify_cooldown_sec ?? 25;
+  const t = s.custom_templates || {};
+  document.getElementById('tDistApp').value = t.distracted_app || '';
+  document.getElementById('tDistCam').value = t.distracted_cam || '';
+  document.getElementById('tReturn').value = t.return || '';
+  document.getElementById('tAway').value = t.away || '';
+  document.getElementById('sRoastLines').value = (s.roast_lines || []).join('\n');
+}
+async function saveSettings() {
+  updatePopupPreview();
+  const payload = {
+    camera_enabled: document.getElementById('sCamEnabled').checked,
+    ask_camera_on_start: document.getElementById('sAskCam').checked,
+    idle_sleep_sec: Number(document.getElementById('sIdleSleep').value),
+    notify_enabled: document.getElementById('sNotifyEnabled').checked,
+    notify_sound_enabled: document.getElementById('sSoundEnabled').checked,
+    notify_style: document.getElementById('sNotifyStyle').value,
+    notify_position: document.getElementById('sNotifyPos').value,
+    notify_offset_x: Number(document.getElementById('sNotifyOx').value),
+    notify_offset_y: Number(document.getElementById('sNotifyOy').value),
+    notify_theme: document.getElementById('sNotifyTheme').value,
+    notify_round: document.getElementById('sNotifyRound').value,
+    notify_blur: document.getElementById('sNotifyBlur').checked,
+    notify_opacity: Number(document.getElementById('sNotifyOpacity').value),
+    notify_duration_sec: Number(document.getElementById('sNotifyDur').value),
+    notify_tone: document.getElementById('sNotifyTone').value,
+    notify_on_distracted_app: document.getElementById('sOnDistApp').checked,
+    distracted_app_delay_sec: Number(document.getElementById('sDistAppDelay').value),
+    distracted_app_repeat_sec: Number(document.getElementById('sDistAppRepeat').value),
+    notify_on_distracted_cam: document.getElementById('sOnDistCam').checked,
+    distracted_cam_delay_sec: Number(document.getElementById('sDistCamDelay').value),
+    notify_on_return: document.getElementById('sOnReturn').checked,
+    return_min_sec: Number(document.getElementById('sReturnMin').value),
+    notify_on_away: document.getElementById('sOnAway').checked,
+    away_delay_sec: Number(document.getElementById('sAwayDelay').value),
+    notify_on_goal_hit: document.getElementById('sOnGoalHit').checked,
+    notify_cooldown_sec: Number(document.getElementById('sCooldown').value),
+    custom_templates: {
+      distracted_app: document.getElementById('tDistApp').value,
+      distracted_cam: document.getElementById('tDistCam').value,
+      return: document.getElementById('tReturn').value,
+      away: document.getElementById('tAway').value,
+    },
+    roast_lines: document.getElementById('sRoastLines').value.split('\n').map(x => x.trim()).filter(Boolean),
+  };
+  await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  document.getElementById('unsavedBar').classList.add('hidden');
+  toast('Settings saved!');
+  refreshLive();
+}
+function markSettingsDirty(e) {
+  if (e?.target?.id === 'soundFile' || e?.target?.id === 'sAutoStart') return;
+  document.getElementById('unsavedBar').classList.remove('hidden');
+}
+document.getElementById('tab-notify').addEventListener('input', markSettingsDirty);
+document.getElementById('tab-notify').addEventListener('change', markSettingsDirty);
+function syncPosUi() {
+  const isCenter = document.getElementById('sNotifyPos').value === 'top-center';
+  document.getElementById('sNotifyOx').disabled = isCenter;
+  document.getElementById('posHint').textContent = isCenter
+    ? 'Centered horizontally; Y controls distance from top'
+    : 'Horizontal (side) & vertical (top/bottom) distance';
+  updatePopupPreview();
+}
+function updatePopupPreview() {
+  const pv = document.getElementById('popupPreview');
+  if (!pv) return;
+  const theme = document.getElementById('sNotifyTheme').value;
+  const round = document.getElementById('sNotifyRound').value;
+  const blur = document.getElementById('sNotifyBlur').checked;
+  const op = Math.max(0.3, Math.min(1, Number(document.getElementById('sNotifyOpacity').value || 88) / 100));
+  const rMap = {none: '0px', small: '6px', round: '14px'};
+  const isLight = theme === 'light';
+  pv.style.borderRadius = rMap[round] || '6px';
+  pv.style.background = isLight ? `rgba(255,255,255,${op})` : `rgba(17,24,39,${op})`;
+  pv.style.color = isLight ? '#0f172a' : '#f8fafc';
+  pv.style.borderColor = isLight ? '#cbd5e1' : '#334155';
+  pv.style.backdropFilter = blur ? 'blur(10px)' : 'none';
+}
+function openStyleModal() {
+  updatePopupPreview();
+  document.getElementById('styleModal').classList.remove('hidden');
+}
+function closeStyleModal() {
+  document.getElementById('styleModal').classList.add('hidden');
+}
+async function testNotify(kind) {
+  await saveSettings();
+  const r = await api('/api/notify/test', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind})});
+  toast('Sent: ' + r.message);
+}
+async function snoozeAlerts(mins) {
+  await api('/api/control', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({snooze_mins: mins})});
+  toast(mins > 0 ? `Notifications snoozed for ${mins}m` : 'Notifications resumed');
+  refreshLive();
+}
+async function pomoAction(action, focus_mins, break_mins) {
+  await api('/api/pomodoro', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action, focus_mins, break_mins})});
+  refreshLive();
+}
+function setPomoPreset(fm, bm) {
+  document.getElementById('pFocusMins').value = fm;
+  document.getElementById('pBreakMins').value = bm;
+  pomoAction('config', fm, bm);
+  toast(`Preset set to ${fm}/${bm} min`);
+}
+function startCustomPomo(action) {
+  const fm = Number(document.getElementById('pFocusMins').value || 25);
+  const bm = Number(document.getElementById('pBreakMins').value || 5);
+  pomoAction(action, fm, bm);
+}
+function startOrResumePomo() {
+  if (window._pomo?.paused) pomoAction('resume');
+  else startCustomPomo('start');
+}
+async function savePomoOpts() {
+  const fm = Number(document.getElementById('pFocusMins').value || 25);
+  const bm = Number(document.getElementById('pBreakMins').value || 5);
+  await api('/api/pomodoro', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+    action: 'config', focus_mins: fm, break_mins: bm,
+    auto_break: document.getElementById('pAutoBreak').checked,
+    show_sidebar: document.getElementById('pShowSidebar').checked,
+    overlay: document.getElementById('pOverlay').checked,
+  })});
+  toast('Focus timer settings saved');
+  refreshLive();
+}
+async function toggleAutoStart(enabled) {
+  const r = await api('/api/autostart', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled})});
+  toast(r.enabled ? 'Auto-start with Windows enabled' : 'Auto-start disabled');
+}
+async function loadLimits() {
+  const r = await api('/api/limits');
+  const box = document.getElementById('limitsList');
+  if (!r.limits.length) { box.innerHTML = '<div class="meta">No daily app limits set yet.</div>'; return; }
+  box.innerHTML = r.limits.map(l => {
+    const pct = Math.min(100, Math.round(100 * l.used_mins / Math.max(1, l.daily_limit_mins)));
+    const over = l.used_mins >= l.daily_limit_mins;
+    return `<div class="live-card" style="margin-bottom:10px;">
+      <div class="state-line">
+        <strong>${esc(l.pattern)}</strong>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="meta" style="color:${over?'var(--distracted-fg)':'var(--muted)'};font-weight:700;">${l.used_mins} / ${l.daily_limit_mins}m</span>
+          <button class="danger" style="padding:4px 9px;" onclick="deleteLimit(${l.id})">Delete</button>
+        </div>
+      </div>
+      <div class="progress" style="margin-top:4px;"><div style="width:${pct}%;background:${over?'var(--distracted)':'var(--indigo)'}"></div></div>
+    </div>`;
+  }).join('');
+}
+async function saveLimit() {
+  const pattern = document.getElementById('limPat').value.trim();
+  const daily_limit_mins = Number(document.getElementById('limMins').value || 30);
+  if (!pattern) { toast('Enter an app or website pattern'); return; }
+  await api('/api/limits', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pattern, daily_limit_mins, enabled: true})});
+  document.getElementById('limPat').value = '';
+  toast('Daily limit saved');
+  loadLimits();
+}
+async function deleteLimit(id) {
+  await api(`/api/limits/${id}`, {method:'DELETE'});
+  loadLimits();
+}
+let _repRange = 'week';
+async function loadReport(range = 'week') {
+  _repRange = range;
+  document.getElementById('btnRepWeek').className = range === 'week' ? 'primary' : '';
+  document.getElementById('btnRepMonth').className = range === 'month' ? 'primary' : '';
+  const anchor = document.getElementById('dayPicker').value || todayIso();
+  const r = await api(`/api/report?range=${range}&anchor=${encodeURIComponent(anchor)}`);
+  const fmt = m => m >= 60 ? `${Math.floor(m/60)}h ${Math.round(m%60)}m` : `${m}m`;
+  document.getElementById('repScore').textContent = r.avg_score + '%';
+  document.getElementById('repFocused').textContent = fmt(r.totals.focused);
+  document.getElementById('repDistracted').textContent = fmt(r.totals.distracted);
+  document.getElementById('repAway').textContent = fmt(r.totals.away);
+  document.getElementById('repGoal').textContent = fmt(r.totals.on_goal);
+  document.getElementById('repDays').innerHTML = r.days.map(d => {
+    const tot = Math.max(1, d.focused + d.distracted + d.chilling + d.away);
+    const segs = ['focused','distracted','chilling','away'].map(k =>
+      d[k] ? `<div style="width:${(100*d[k]/tot).toFixed(1)}%;background:${COLORS[k].dot}" title="${k}: ${d[k]}m"></div>` : ''
+    ).join('');
+    return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:12px;">
+      <span style="width:44px;color:var(--muted)">${d.label}</span>
+      <div style="flex:1;height:13px;background:var(--surface-2);border-radius:5px;overflow:hidden;display:flex">${segs}</div>
+      <span style="width:36px;text-align:right;color:var(--muted)">${d.score}%</span>
+    </div>`;
+  }).join('');
+  document.getElementById('repApps').innerHTML = r.top_apps.length ? r.top_apps.map(a =>
+    `<tr><td><strong>${esc(a.site)}</strong></td><td>${fmt(a.mins)}</td></tr>`
+  ).join('') : '<tr><td colspan="2" class="meta">No data for this period.</td></tr>';
+}
+function downloadCsv() {
+  const end = document.getElementById('dayPicker').value || todayIso();
+  const d = new Date(end + 'T00:00:00');
+  d.setDate(d.getDate() - (_repRange === 'month' ? 29 : 6));
+  const start = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  window.location.href = `/api/export.csv?start=${start}&end=${end}`;
+}
+async function uploadSound() {
+  const inp = document.getElementById('soundFile');
+  if (!inp.files || !inp.files.length) { toast('Pick a .wav or .mp3 file first'); return; }
+  const fd = new FormData();
+  fd.append('file', inp.files[0]);
+  const r = await fetch('/api/sound/upload', {method:'POST', body: fd});
+  const data = await r.json();
+  if (!r.ok) { toast(data.detail || 'Upload failed'); return; }
+  document.getElementById('sSoundName').textContent = data.file;
+  document.getElementById('sSoundEnabled').checked = true;
+  toast('Saved to sounds/' + data.file);
+}
+async function testSound() {
+  await api('/api/sound/test', {method:'POST'});
+}
+
+async function loadLogs() {
+  const day = document.getElementById('dayPicker').value || todayIso();
+  const flt = document.getElementById('logFilter').value;
+  const r = await api(`/api/logs?day=${encodeURIComponent(day)}&filter=${encodeURIComponent(flt)}`);
+  if (r.resources) {
+    const res = r.resources;
+    document.getElementById('rRam').textContent = res.ram_mb + ' MB';
+    document.getElementById('rRamSub').textContent = `RAM (peak ${res.peak_ram_mb} MB)`;
+    document.getElementById('rCpu').textContent = res.cpu_pct + '%';
+    document.getElementById('rThreads').textContent = `CPU · ${res.threads} threads`;
+    document.getElementById('rCam').textContent = String(res.camera_status || '—').toUpperCase();
+    document.getElementById('rDb').textContent = res.db_mb + ' MB';
+    document.getElementById('rRows').textContent = `${res.total_rows} rows in SQLite`;
+    document.getElementById('rThumbs').textContent = res.thumbs_mb + ' MB';
+    document.getElementById('rThumbCnt').textContent = `${res.thumbs_count} flagged thumbs`;
+  }
+  document.getElementById('segTable').innerHTML = r.segments.length ? r.segments.map(s => {
+    const p = COLORS[s.state] || COLORS.unknown;
+    return `<tr><td>${s.from}</td><td>${s.to}</td><td>${s.duration}</td>
+    <td><span class="badge" style="background:${p.bg};color:${p.fg}">${esc(s.state)}</span></td>
+    <td>${esc(s.site || s.app)}</td><td class="meta">${esc(s.flags)}</td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="meta">No intervals recorded.</td></tr>';
+  document.getElementById('evTable').innerHTML = r.events.length ? r.events.map(e => `
+    <tr><td>${e.time}</td><td>${esc(e.kind)}</td><td>${esc(e.title || e.app)}</td>
+    <td>${esc(e.duration)}</td><td>${esc(e.message)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="meta">No events yet.</td></tr>';
+}
+
+async function loadImprove() {
+  const day = document.getElementById('dayPicker').value || todayIso();
+  const r = await api('/api/improve?day=' + encodeURIComponent(day));
+  document.getElementById('impSummary').textContent = `${r.total_secs}s (${r.pct}% of day)`;
+  const box = document.getElementById('impList');
+  if (!r.clusters.length) { box.textContent = 'Nothing to improve for this day!'; return; }
+  box.innerHTML = r.clusters.map(c => `
+    <div class="live-card" style="margin-bottom:12px;display:flex;gap:14px;align-items:center;">
+      ${c.thumb ? `<img src="${c.thumb}" style="width:96px;border-radius:10px;" />` : ''}
+      <div style="flex:1">
+        <div><strong>${c.from} - ${c.to}</strong> (${c.secs}s)</div>
+        <div class="meta" style="margin-bottom:8px">${esc(c.flags.join(', '))}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${['focused','distracted','chilling','away'].map(l => `<button onclick='labelIds(${JSON.stringify(c.ids)}, "${l}")'>${l}</button>`).join('')}
+        </div>
+      </div>
+    </div>`).join('');
+}
+async function labelIds(ids, label) {
+  const r = await api('/api/label', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids, label})});
+  toast(`Labeled ${r.updated}s as ${label}`);
+  loadImprove();
+}
+async function applyRangeLabel() {
+  const day = document.getElementById('dayPicker').value || todayIso();
+  const f = document.getElementById('lblFrom').value, t = document.getElementById('lblTo').value;
+  const a = new Date(`${day}T${f}:00`).getTime()/1000, b = new Date(`${day}T${t}:00`).getTime()/1000;
+  if (b <= a) { toast("'To' must be after 'From'"); return; }
+  const label = document.getElementById('lblState').value;
+  const r = await api('/api/label', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({start_ts:a, end_ts:b, label})});
+  toast(`Labeled ${r.updated}s as ${label}`);
+}
+async function trainModel() {
+  const from_rules = document.getElementById('chkFromRules').checked;
+  const r = await api('/api/train', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({from_rules})});
+  document.getElementById('trainOut').textContent = JSON.stringify(r, null, 2);
+  toast(r.msg || 'Done');
+}
+
+function refreshAll() {
+  refreshLive();
+  if (currentTab === 'logs') loadLogs();
+  if (currentTab === 'improve') loadImprove();
+}
+
+const GUIDE_STEPS = [
+  {
+    title: "🌿 Welcome to Focus Buddy",
+    desc: "Everything runs 100% locally on your PC — no video is saved, and nothing goes to the internet.",
+    tab: "overview",
+    btn: "Stay on Overview",
+    cards: [
+      {t: "Calibrate in 15s", d: "Look naturally at your screen and click 'Calibrate to me (15s)' so it learns your exact posture."},
+      {t: "Go Away (Cam OFF)", d: "Click 'Go Away (Cam OFF)' anytime. The camera turns off and wakes automatically when you move your mouse."},
+      {t: "Auto-Sleep Camera", d: "If you are idle and away from the desk for 60s, the webcam sleeps at 0% CPU until you return."},
+      {t: "App-Only Mode", d: "Prefer no webcam? Disable the Camera Feature in Settings to track apps, sites, and idle time only."}
+    ]
+  },
+  {
+    title: "🎯 Set Goals & Distraction Lists",
+    desc: "Focus Buddy tracks your active app and browser tab title, and compares them against your active goal.",
+    tab: "goals",
+    btn: "Go to Goals & Apps",
+    cards: [
+      {t: "Daily Target", d: "Set a goal name (e.g. Deep Work) and target focus minutes for the day."},
+      {t: "Allowed Apps & Sites", d: "Add tools you want to use (e.g. Code.exe, github, docs, localhost)."},
+      {t: "Blocked / Distractions", d: "Add sites or apps like youtube, reddit, instagram, discord — Focus Buddy flags them immediately."},
+      {t: "Live Progress Bar", d: "Watch your on-goal minutes fill up in real time on the Overview hero card."}
+    ]
+  },
+  {
+    title: "🔥 Custom Notifications & Roast Mode",
+    desc: "Stay on track with rounded floating popups or Windows Toasts — with full control over timing and tone.",
+    tab: "notify",
+    btn: "Go to Settings & Roast",
+    cards: [
+      {t: "Roast / Gentle / Custom", d: "Pick your vibe or write custom templates with {site}, {duration}, and {goal}."},
+      {t: "Distraction Alerts", d: "Get roasted after N seconds on a blocked site or when looking away from the screen."},
+      {t: "Welcome Back Greeting", d: "Get a friendly summary popup when you return from being away or distracted."},
+      {t: "Test Live", d: "Use 'Test App Roast' or 'Test Welcome Back' in Settings to preview your popup."}
+    ]
+  },
+  {
+    title: "📊 Logs, Resources & Personal AI",
+    desc: "Review every minute of your day, inspect resource usage, and teach the model your own habits.",
+    tab: "logs",
+    btn: "Go to Logs & Resources",
+    cards: [
+      {t: "Activity Intervals", d: "See exact From/To durations for every Focused, Distracted, Away, and Chilling block."},
+      {t: "Resource Monitor", d: "Check live RAM, CPU %, SQLite DB size, and camera engine state in Logs & Resources."},
+      {t: "Improve & Train", d: "Label unclear moments or time ranges, then click 'Train Model Now' to personalize accuracy."},
+      {t: "Mini Tray Host", d: "Closing this window keeps Focus Buddy running quietly in your Windows system tray."}
+    ]
+  }
+];
+let guideIdx = 0;
+
+function renderGuide() {
+  const s = GUIDE_STEPS[guideIdx];
+  document.getElementById('guideStepBadge').textContent = `STEP ${guideIdx + 1} OF ${GUIDE_STEPS.length}`;
+  document.getElementById('guideTitle').textContent = s.title;
+  document.getElementById('guideDesc').textContent = s.desc;
+  document.getElementById('guideCards').innerHTML = s.cards.map(c =>
+    `<div class="guide-item"><b>${esc(c.t)}</b><span>${esc(c.d)}</span></div>`
+  ).join('');
+  for (let i = 0; i < GUIDE_STEPS.length; i++) {
+    document.getElementById('gd' + i).classList.toggle('active', i <= guideIdx);
+  }
+  document.getElementById('guidePrev').style.visibility = guideIdx === 0 ? 'hidden' : 'visible';
+  document.getElementById('guideNext').textContent = guideIdx === GUIDE_STEPS.length - 1 ? 'Done' : 'Next';
+  document.getElementById('guideAction').textContent = s.btn;
+}
+
+function openGuide(idx = 0) {
+  guideIdx = idx;
+  document.getElementById('guideDontShow').checked = localStorage.getItem('fb_hide_guide') === '1';
+  renderGuide();
+  document.getElementById('guideModal').classList.remove('hidden');
+}
+
+function closeGuide() {
+  if (document.getElementById('guideDontShow').checked) {
+    localStorage.setItem('fb_hide_guide', '1');
+  } else {
+    localStorage.removeItem('fb_hide_guide');
+  }
+  document.getElementById('guideModal').classList.add('hidden');
+}
+
+function stepGuide(delta) {
+  if (guideIdx + delta >= GUIDE_STEPS.length) { closeGuide(); return; }
+  guideIdx = Math.max(0, guideIdx + delta);
+  renderGuide();
+}
+
+function jumpFromGuide() {
+  const tab = GUIDE_STEPS[guideIdx].tab;
+  closeGuide();
+  const navBtn = Array.from(document.querySelectorAll('.nav button')).find(b => b.getAttribute('onclick')?.includes(`'${tab}'`));
+  showTab(tab, navBtn);
+}
+
+if (localStorage.getItem('fb_hide_guide') !== '1') {
+  openGuide(0);
+}
+
+refreshLive();
+setInterval(refreshLive, 1000);
+setInterval(() => { if (currentTab === 'logs') loadLogs(); }, 4000);
+</script>
+</body>
+</html>

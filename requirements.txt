@@ -1,0 +1,15 @@
+numpy
+pandas
+scikit-learn
+joblib
+opencv-python
+mediapipe>=0.10.30
+fastapi
+uvicorn
+pystray
+pillow
+uiautomation
+streamlit
+altair
+# optional, for phone-in-hand detection (offline after you place the weights file):
+# ultralytics

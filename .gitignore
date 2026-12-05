@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Local user data, DB, models, thumbnails, and logs (never commit personal data)
+data/
+models/*.pt
+models/*.task
+*.db
+*.db-wal
+*.db-shm
+*.joblib
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
