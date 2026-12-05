@@ -12,7 +12,8 @@ import joblib
 import numpy as np
 
 import db
-from activity import _normalize_pattern, extract_site, get_active_context, get_active_window, get_idle_seconds, match_goal
+from activity import (_normalize_pattern, extract_site, get_active_context, get_active_window,
+                      get_idle_seconds, is_audio_playing, is_screen_locked, match_goal)
 from config import (CALIB_PATH, CAMERA_SOURCE, CONF_MIN, LIVE_FRAME, LOW_LIGHT, MODEL_PATH,
                     SAMPLE_EVERY, SAVE_FLAGGED_THUMBS, THUMB_EVERY, THUMBS, UNKNOWN, WINDOW,
                     load_calib)
@@ -285,8 +286,11 @@ class CaptureEngine:
                             state = UNKNOWN
                             flags.append("low_conf")
 
-                        # Combine with input idle & goal rules
-                        if idle_sec >= idle_thr and m["face"] == 0:
+                        # Combine with lock screen, input idle & goal rules
+                        if is_screen_locked(app):
+                            state, conf, source = "away", 1.0, "lock"
+                            flags.append("screen_locked")
+                        elif idle_sec >= idle_thr and m["face"] == 0:
                             state, conf, source = "away", 1.0, "idle"
                         elif g_match == "blocked":
                             state, conf, source = "distracted", 0.95, "goal"
@@ -320,15 +324,23 @@ class CaptureEngine:
                             if cv2.imwrite(str(path), cv2.resize(frame, (160, 120))):
                                 thumb, last_thumb = str(path), now
                     else:
-                        # App-only mode (camera manually turned off)
+                        # Smart App-Only mode (camera turned off)
                         away_no_face_since = None
-                        if idle_sec >= idle_thr:
-                            state, conf, source = "away", 1.0, "idle"
+                        app_idle_thr = float(settings.get("app_idle_away_sec", 180))
+                        keep_audio = bool(settings.get("app_audio_keep_awake", True))
+                        if is_screen_locked(app):
+                            state, conf, source = "away", 1.0, "lock"
+                            flags.append("screen_locked")
                         elif g_match == "blocked":
                             state, conf, source = "distracted", 0.95, "goal"
                             flags.append("blocked_app")
+                        elif idle_sec >= app_idle_thr:
+                            if keep_audio and is_audio_playing():
+                                state, conf, source = "focused", 0.85, "media"
+                            else:
+                                state, conf, source = "away", 1.0, "idle"
                         else:
-                            state, conf, source = "focused", 0.8, "app"
+                            state, conf, source = "focused", 0.85, "app"
 
                     on_goal = int(state == "focused" and g_match != "blocked")
                     row = {

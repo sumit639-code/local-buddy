@@ -85,6 +85,8 @@ DEFAULT_SETTINGS = {
     "tracking_paused": False,
     "away_sleep_req": 0.0,
     "idle_sleep_sec": IDLE_SLEEP_SEC,
+    "app_idle_away_sec": 180,
+    "app_audio_keep_awake": True,
     "ui_last_seen": 0.0,
     "notify_enabled": True,
     "notify_snooze_until": 0.0,

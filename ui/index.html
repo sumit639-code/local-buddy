@@ -546,6 +546,14 @@
           <input type="number" id="sIdleSleep" style="width:86px" min="15" max="600" />
         </div>
         <div class="toggle-row">
+          <div><strong>App-Only Idle Timeout (s)</strong><div class="meta">Seconds without mouse/key before marking Away when camera is OFF</div></div>
+          <input type="number" id="sAppIdleAway" style="width:86px" min="30" max="1800" />
+        </div>
+        <div class="toggle-row">
+          <div><strong>Keep Awake During Audio / Calls</strong><div class="meta">Stay focused in App-Only mode while lectures, calls, or audio play</div></div>
+          <label class="switch"><input type="checkbox" id="sAudioAwake" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
           <div><strong>Enable Windows Notifications</strong><div class="meta">Master switch for all alerts</div></div>
           <label class="switch"><input type="checkbox" id="sNotifyEnabled" /><span class="slider"></span></label>
         </div>
@@ -1140,6 +1148,8 @@ async function loadSettings() {
   document.getElementById('sCamEnabled').checked = !!s.camera_enabled;
   document.getElementById('sAskCam').checked = s.ask_camera_on_start !== false;
   document.getElementById('sIdleSleep').value = s.idle_sleep_sec ?? 60;
+  document.getElementById('sAppIdleAway').value = s.app_idle_away_sec ?? 180;
+  document.getElementById('sAudioAwake').checked = s.app_audio_keep_awake !== false;
   document.getElementById('sNotifyEnabled').checked = !!s.notify_enabled;
   document.getElementById('sSoundEnabled').checked = s.notify_sound_enabled !== false;
   document.getElementById('sSoundName').textContent = s.notify_sound_file || 'notify.wav';
@@ -1178,6 +1188,8 @@ async function saveSettings() {
     camera_enabled: document.getElementById('sCamEnabled').checked,
     ask_camera_on_start: document.getElementById('sAskCam').checked,
     idle_sleep_sec: Number(document.getElementById('sIdleSleep').value),
+    app_idle_away_sec: Number(document.getElementById('sAppIdleAway').value),
+    app_audio_keep_awake: document.getElementById('sAudioAwake').checked,
     notify_enabled: document.getElementById('sNotifyEnabled').checked,
     notify_sound_enabled: document.getElementById('sSoundEnabled').checked,
     notify_style: document.getElementById('sNotifyStyle').value,

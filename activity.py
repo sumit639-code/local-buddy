@@ -54,6 +54,76 @@ def get_idle_seconds() -> float:
     return elapsed_ms / 1000.0
 
 
+def is_screen_locked(app: str = "") -> bool:
+    """Return True when Windows lock screen / UAC desktop is active."""
+    if app and app.lower() in ("lockapp.exe", "logonui.exe"):
+        return True
+    if sys.platform != "win32":
+        return False
+    try:
+        h = _user32.OpenInputDesktop(0, False, 0x0001)
+        if not h:
+            return True
+        _user32.CloseDesktop(h)
+    except Exception:
+        pass
+    return False
+
+
+_audio_meter_tls = {}
+
+
+def is_audio_playing(threshold: float = 0.001) -> bool:
+    """Return True when default Windows speakers are actively outputting audio."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import threading
+        import comtypes
+        from ctypes import POINTER, c_float, c_uint32
+        from comtypes import COMMETHOD, GUID, HRESULT
+
+        tid = threading.get_ident()
+        meter = _audio_meter_tls.get(tid)
+        if meter is None:
+            comtypes.CoInitialize()
+            CLSID_MMDeviceEnumerator = GUID("{BCDE0395-E52F-467C-8E3D-C4579291692E}")
+            IID_IAudioMeterInformation = GUID("{C02216F6-8C67-4B5B-9D00-D008E73E0064}")
+
+            class IAudioMeterInformation(comtypes.IUnknown):
+                _iid_ = IID_IAudioMeterInformation
+                _methods_ = [
+                    COMMETHOD([], HRESULT, "GetPeakValue", (["out"], POINTER(c_float), "pfPeak")),
+                    COMMETHOD([], HRESULT, "GetMeteringChannelCount", (["out"], POINTER(c_uint32), "pnChannels")),
+                    COMMETHOD([], HRESULT, "GetChannelsPeakValues", (["in"], c_uint32, "u32ChannelCount"), (["out"], POINTER(c_float), "afPeakValues")),
+                    COMMETHOD([], HRESULT, "QueryHardwareSupport", (["out"], POINTER(c_uint32), "pdwHardwareSupportMask")),
+                ]
+
+            class IMMDevice(comtypes.IUnknown):
+                _iid_ = GUID("{D666063F-1587-4E43-81F1-B948E807363F}")
+                _methods_ = [
+                    COMMETHOD([], HRESULT, "Activate", (["in"], POINTER(GUID), "iid"), (["in"], c_uint32, "dwClsCtx"), (["in"], ctypes.c_void_p, "pActivationParams"), (["out"], POINTER(ctypes.c_void_p), "ppInterface")),
+                ]
+
+            class IMMDeviceEnumerator(comtypes.IUnknown):
+                _iid_ = GUID("{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+                _methods_ = [
+                    COMMETHOD([], HRESULT, "EnumAudioEndpoints", (["in"], c_uint32, "dataFlow"), (["in"], c_uint32, "dwStateMask"), (["out"], POINTER(ctypes.c_void_p), "ppDevices")),
+                    COMMETHOD([], HRESULT, "GetDefaultAudioEndpoint", (["in"], c_uint32, "dataFlow"), (["in"], c_uint32, "role"), (["out"], POINTER(POINTER(IMMDevice)), "ppEndpoint")),
+                ]
+
+            enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_ALL)
+            dev = enum.GetDefaultAudioEndpoint(0, 1)
+            ptr = dev.Activate(ctypes.byref(IID_IAudioMeterInformation), comtypes.CLSCTX_ALL, None)
+            meter = ctypes.cast(ptr, POINTER(IAudioMeterInformation))
+            _audio_meter_tls[tid] = meter
+
+        return float(meter.GetPeakValue()) > threshold
+    except Exception:
+        _audio_meter_tls.clear()
+        return False
+
+
 def get_browser_url(hwnd: int, app: str, title: str) -> str:
     """Read active tab URL from Edge/Chrome address bar via UI Automation (cached 2s)."""
     if sys.platform != "win32" or not hwnd or app.lower() not in _BROWSER_APPS:
