@@ -124,6 +124,7 @@ class CaptureEngine:
         # Notification tracking
         off_since = None
         off_state = None
+        return_since = None
         distracted_app_since = None
         distracted_app_site = None
         distracted_app_last_sent = 0.0
@@ -138,6 +139,7 @@ class CaptureEngine:
         last_state = None
         last_notify = 0.0
         last_app_notify = 0.0
+        last_return_notify = 0.0
 
         print("Watching... Ctrl+C to stop.")
         try:
@@ -250,7 +252,13 @@ class CaptureEngine:
 
                     app, title, url = get_active_context()
                     site = extract_site(app, title, url)
-                    g_match = match_goal(app, title, goal["allowed"] if goal else "", goal["blocked"] if goal else "", url)
+                    g_match = match_goal(
+                        app, title,
+                        goal["allowed"] if goal else "",
+                        goal["blocked"] if goal else "",
+                        url,
+                        bool(goal and goal.get("strict_mode", False)),
+                    )
 
                     m = {"face": 0, "nfaces": 0, "yaw": None, "pitch": None, "ear": None,
                          "phone": 0, "motion": 0.0, "brightness": 0.0}
@@ -385,21 +393,47 @@ class CaptureEngine:
                         if off_since is None:
                             off_since = now
                         off_state = state
+                        return_since = None
                     elif state == "focused":
                         if off_since is not None:
-                            dur = now - off_since
-                            prev = off_state
-                            off_since, off_state = None, None
-                            if (notify_on and settings.get("notify_on_return", True)
-                                    and dur >= float(settings.get("return_min_sec", 5))
-                                    and (now - last_notify) >= cooldown):
-                                _, msg = send_notification("return", settings, {
-                                    "state": prev, "duration": format_duration(dur),
-                                    "app": app, "site": site, "goal": goal_name,
-                                })
-                                ignore_audio_until = now + 2.5
-                                db.log_event("notify", state="focused", app=app, title=site, duration=dur, message=msg)
-                                last_notify = now
+                            if off_state == "distracted":
+                                if return_since is None:
+                                    return_since = now
+                                confirm_sec = max(0.0, float(settings.get("return_confirm_sec", 4)) - 0.5)
+                                if (now - return_since) < confirm_sec:
+                                    # Wait for continuous focused confirmation before ending distraction streak
+                                    pass
+                                else:
+                                    dur = return_since - off_since
+                                    prev = off_state
+                                    off_since, off_state, return_since = None, None, None
+                                    distracted_app_since = None
+                                    distracted_app_site = None
+                                    distracted_app_last_sent = 0.0
+                                    if (notify_on and settings.get("notify_on_return", True)
+                                            and dur >= float(settings.get("return_min_sec", 5))
+                                            and (now - last_return_notify) >= cooldown):
+                                        _, msg = send_notification("return", settings, {
+                                            "state": prev, "duration": format_duration(dur),
+                                            "app": app, "site": site, "goal": goal_name,
+                                        })
+                                        ignore_audio_until = now + 2.5
+                                        db.log_event("notify", state="focused", app=app, title=site, duration=dur, message=msg)
+                                        last_return_notify = now
+                            else:
+                                dur = now - off_since
+                                prev = off_state
+                                off_since, off_state, return_since = None, None, None
+                                if (notify_on and settings.get("notify_on_return", True)
+                                        and dur >= float(settings.get("return_min_sec", 5))
+                                        and (now - last_return_notify) >= cooldown):
+                                    _, msg = send_notification("return", settings, {
+                                        "state": prev, "duration": format_duration(dur),
+                                        "app": app, "site": site, "goal": goal_name,
+                                    })
+                                    ignore_audio_until = now + 2.5
+                                    db.log_event("notify", state="focused", app=app, title=site, duration=dur, message=msg)
+                                    last_return_notify = now
 
                     # Distracted on blocked app/site
                     if state == "distracted" and g_match == "blocked":
@@ -422,7 +456,7 @@ class CaptureEngine:
                             db.log_event("notify", state=state, app=app, title=site, duration=dur, message=msg)
                             distracted_app_last_sent = now
                             last_app_notify = now
-                    else:
+                    elif return_since is None:
                         distracted_app_since = None
                         distracted_app_site = None
                         distracted_app_last_sent = 0.0

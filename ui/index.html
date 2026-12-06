@@ -496,6 +496,10 @@
           <textarea id="gAllowed" placeholder="Code.exe, WindowsTerminal.exe, github, localhost, docs"></textarea></div>
         <div class="field"><label>Distracting / Blocked Apps &amp; Websites (comma-separated)</label>
           <textarea id="gBlocked" placeholder="youtube, reddit, instagram, twitter, discord, steam"></textarea></div>
+        <div class="toggle-row" style="margin-bottom:14px;">
+          <div><strong>Strict Mode (Allow-Only)</strong><div class="meta">Treat any app or website outside Allowed as Distracted</div></div>
+          <label class="switch"><input type="checkbox" id="gStrict" /><span class="slider"></span></label>
+        </div>
         <div style="display:flex;gap:10px;">
           <button class="primary" onclick="saveGoal()">Save &amp; Activate Goal</button>
           <button onclick="resetGoalForm()">New Goal</button>
@@ -621,6 +625,10 @@
             <label class="switch"><input type="checkbox" id="sOnReturn" /><span class="slider"></span></label>
             <input type="number" id="sReturnMin" style="width:72px" min="2" max="300" />
           </div>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Return Confirm Delay (s)</strong><div class="meta">Seconds back in focus before exiting distraction</div></div>
+          <input type="number" id="sReturnConfirm" style="width:86px" min="0" max="60" />
         </div>
         <div class="toggle-row">
           <div><strong>On Stepped Away</strong><div class="meta">Alert after N seconds away</div></div>
@@ -1099,7 +1107,10 @@ async function loadGoals() {
     <div class="live-card" style="margin-bottom:12px;">
       <div class="state-line">
         <strong>${esc(g.name)} (${g.target_mins}m)</strong>
-        <span class="badge" style="background:${g.active?COLORS.focused.bg:COLORS.away.bg};color:${g.active?COLORS.focused.fg:COLORS.away.fg}">${g.active?'ACTIVE':'SAVED'}</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${g.strict_mode ? `<span class="badge" style="background:var(--chilling-bg);color:var(--chilling-fg)">STRICT</span>` : ''}
+          <span class="badge" style="background:${g.active?COLORS.focused.bg:COLORS.away.bg};color:${g.active?COLORS.focused.fg:COLORS.away.fg}">${g.active?'ACTIVE':'SAVED'}</span>
+        </div>
       </div>
       <div class="meta">Allowed: ${esc(g.allowed || 'any')}</div>
       <div class="meta" style="margin-bottom:10px">Blocked: ${esc(g.blocked || 'none')}</div>
@@ -1116,6 +1127,7 @@ function editGoal(g) {
   document.getElementById('gTarget').value = g.target_mins;
   document.getElementById('gAllowed').value = g.allowed;
   document.getElementById('gBlocked').value = g.blocked;
+  document.getElementById('gStrict').checked = !!g.strict_mode;
 }
 function resetGoalForm() {
   document.getElementById('gId').value = '';
@@ -1123,6 +1135,7 @@ function resetGoalForm() {
   document.getElementById('gTarget').value = 120;
   document.getElementById('gAllowed').value = '';
   document.getElementById('gBlocked').value = '';
+  document.getElementById('gStrict').checked = false;
 }
 async function saveGoal() {
   const id = document.getElementById('gId').value;
@@ -1134,7 +1147,8 @@ async function saveGoal() {
       target_mins: Number(document.getElementById('gTarget').value || 120),
       allowed: document.getElementById('gAllowed').value,
       blocked: document.getElementById('gBlocked').value,
-      active: true
+      active: true,
+      strict_mode: document.getElementById('gStrict').checked
     })
   });
   toast('Goal saved & activated');
@@ -1177,6 +1191,7 @@ async function loadSettings() {
   document.getElementById('sDistCamDelay').value = s.distracted_cam_delay_sec ?? 12;
   document.getElementById('sOnReturn').checked = !!s.notify_on_return;
   document.getElementById('sReturnMin').value = s.return_min_sec ?? 5;
+  document.getElementById('sReturnConfirm').value = s.return_confirm_sec ?? 4;
   document.getElementById('sOnAway').checked = !!s.notify_on_away;
   document.getElementById('sAwayDelay').value = s.away_delay_sec ?? 60;
   document.getElementById('sOnGoalHit').checked = !!s.notify_on_goal_hit;
@@ -1216,6 +1231,7 @@ async function saveSettings() {
     distracted_cam_delay_sec: Number(document.getElementById('sDistCamDelay').value),
     notify_on_return: document.getElementById('sOnReturn').checked,
     return_min_sec: Number(document.getElementById('sReturnMin').value),
+    return_confirm_sec: Number(document.getElementById('sReturnConfirm').value),
     notify_on_away: document.getElementById('sOnAway').checked,
     away_delay_sec: Number(document.getElementById('sAwayDelay').value),
     notify_on_goal_hit: document.getElementById('sOnGoalHit').checked,

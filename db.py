@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS goals(
   allowed TEXT DEFAULT '',
   blocked TEXT DEFAULT '',
   active INTEGER DEFAULT 0,
+  strict_mode INTEGER DEFAULT 0,
   created_at REAL NOT NULL
 );
 
@@ -112,6 +113,7 @@ DEFAULT_SETTINGS = {
     "away_delay_sec": 60,
     "notify_on_return": True,
     "return_min_sec": 5,
+    "return_confirm_sec": 4,
     "notify_on_goal_hit": True,
     "notify_cooldown_sec": 25,
     "pomo_state": "idle",             # idle | focus | break
@@ -150,6 +152,9 @@ def _ensure_schema(con: sqlite3.Connection):
     for col, ddl in _EXTRA_SAMPLE_COLS.items():
         if col not in existing:
             con.execute(f"ALTER TABLE samples ADD COLUMN {col} {ddl}")
+    gcols = {r[1] for r in con.execute("PRAGMA table_info(goals)").fetchall()}
+    if "strict_mode" not in gcols:
+        con.execute("ALTER TABLE goals ADD COLUMN strict_mode INTEGER DEFAULT 0")
     cnt = con.execute("SELECT COUNT(*) FROM goals").fetchone()[0]
     if cnt == 0:
         con.execute(
@@ -255,6 +260,7 @@ def _row_to_goal(r) -> dict:
         "allowed": r["allowed"] or "",
         "blocked": r["blocked"] or "",
         "active": bool(r["active"]),
+        "strict_mode": bool(r["strict_mode"]) if "strict_mode" in r.keys() else False,
         "created_at": r["created_at"],
     }
 
@@ -271,20 +277,21 @@ def get_active_goal() -> dict | None:
     return _row_to_goal(r) if r else None
 
 
-def save_goal(name: str, target_mins: int, allowed: str, blocked: str, goal_id: int | None = None, active: bool = True) -> dict:
+def save_goal(name: str, target_mins: int, allowed: str, blocked: str,
+              goal_id: int | None = None, active: bool = True, strict_mode: bool = False) -> dict:
     with connect() as con:
         if active:
             con.execute("UPDATE goals SET active=0")
         if goal_id:
             con.execute(
-                "UPDATE goals SET name=?, target_mins=?, allowed=?, blocked=?, active=? WHERE id=?",
-                (name.strip() or "Focus Goal", int(target_mins), allowed, blocked, int(active), int(goal_id)),
+                "UPDATE goals SET name=?, target_mins=?, allowed=?, blocked=?, active=?, strict_mode=? WHERE id=?",
+                (name.strip() or "Focus Goal", int(target_mins), allowed, blocked, int(active), int(strict_mode), int(goal_id)),
             )
             gid = int(goal_id)
         else:
             cur = con.execute(
-                "INSERT INTO goals(name, target_mins, allowed, blocked, active, created_at) VALUES(?,?,?,?,?,?)",
-                (name.strip() or "Focus Goal", int(target_mins), allowed, blocked, int(active), time.time()),
+                "INSERT INTO goals(name, target_mins, allowed, blocked, active, strict_mode, created_at) VALUES(?,?,?,?,?,?,?)",
+                (name.strip() or "Focus Goal", int(target_mins), allowed, blocked, int(active), int(strict_mode), time.time()),
             )
             gid = int(cur.lastrowid)
         r = con.execute("SELECT * FROM goals WHERE id=?", (gid,)).fetchone()

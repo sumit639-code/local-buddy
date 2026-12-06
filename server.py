@@ -223,7 +223,11 @@ def api_live(day: str | None = None):
 
     df["shown"] = df["label"].fillna(df["state"]).fillna(UNKNOWN)
     counts = df["shown"].value_counts()
+    # Include PC sleep/off gaps (> 30s between consecutive samples) in 'away'
+    diffs = df["ts"].diff().fillna(0)
+    sleep_gap_secs = float(diffs[diffs > 30].sum())
     mins = {k: round(float(counts.get(k, 0)) / 60.0, 1) for k in [*LABELS, UNKNOWN]}
+    mins["away"] = round(mins["away"] + sleep_gap_secs / 60.0, 1)
     judged = sum(int(counts.get(k, 0)) for k in ("focused", "distracted", "chilling"))
     score = int(round(100 * int(counts.get("focused", 0)) / judged)) if judged else 0
     on_goal_secs = int((df["on_goal"].fillna(0) == 1).sum()) if "on_goal" in df.columns else int(counts.get("focused", 0))
@@ -269,8 +273,9 @@ def api_live(day: str | None = None):
             ).reset_index().sort_values("secs", ascending=False).head(12)
             allowed_raw = goal["allowed"] if goal else ""
             blocked_raw = goal["blocked"] if goal else ""
+            strict = bool(goal and goal.get("strict_mode", False))
             for _, row in grp.iterrows():
-                gm = match_goal(str(row["app"] or ""), str(row["site_name"] or ""), allowed_raw, blocked_raw)
+                gm = match_goal(str(row["app"] or ""), str(row["site_name"] or ""), allowed_raw, blocked_raw, "", strict)
                 apps_list.append({
                     "site": row["site_name"],
                     "app": row["app"] or "",
@@ -309,13 +314,31 @@ def api_logs(day: str | None = None, filter: str = "all"):
         gap = df["ts"].diff().fillna(0) > 10
         state_chg = df["shown"] != df["shown"].shift()
         df["seg"] = (gap | state_chg).cumsum()
+        prev_end_ts = None
         for _, g in df.groupby("seg"):
+            seg_start = float(g["ts"].min())
+            seg_end = float(g["ts"].max())
+            if prev_end_ts is not None and (seg_start - prev_end_ts) > 30:
+                gap_s = int(round(seg_start - prev_end_ts))
+                if filter in ("all", "away_distracted", "away"):
+                    segments.append({
+                        "from": dt.datetime.fromtimestamp(prev_end_ts).strftime("%H:%M:%S"),
+                        "to": dt.datetime.fromtimestamp(seg_start).strftime("%H:%M:%S"),
+                        "duration": format_duration(gap_s),
+                        "secs": gap_s,
+                        "state": "away",
+                        "app": "PC Sleep",
+                        "site": "PC Sleep",
+                        "flags": "pc_sleep",
+                    })
+            prev_end_ts = seg_end
+
             st_val = g["shown"].iat[0]
             if filter == "away_distracted" and st_val not in ("away", "distracted"):
                 continue
             elif filter not in ("all", "away_distracted") and st_val != filter:
                 continue
-            dur_s = max(1, int(round(g["ts"].max() - g["ts"].min())) + 1)
+            dur_s = max(1, int(round(seg_end - seg_start)) + 1)
             flags_txt = ", ".join(sorted(set(g["flag"].fillna("").str.cat(sep=",").split(",")) - {""}))
             app_val = ""
             site_val = ""
@@ -446,11 +469,12 @@ class GoalReq(BaseModel):
     allowed: str = ""
     blocked: str = ""
     active: bool = True
+    strict_mode: bool = False
 
 
 @app.post("/api/goals")
 def api_save_goal(req: GoalReq):
-    g = db.save_goal(req.name, req.target_mins, req.allowed, req.blocked, req.id, req.active)
+    g = db.save_goal(req.name, req.target_mins, req.allowed, req.blocked, req.id, req.active, req.strict_mode)
     return {"ok": True, "goal": g}
 
 

@@ -229,13 +229,17 @@ def parse_patterns(raw: str) -> list[str]:
     return [n for n in (_normalize_pattern(p) for p in (raw or "").replace("\n", ",").split(",")) if n]
 
 
-def match_goal(app: str, title: str, allowed_raw: str, blocked_raw: str, url: str = "") -> str:
+_STRICT_EXEMPT_APPS = {"shellexperiencehost.exe", "searchhost.exe", "lockapp.exe", "logonui.exe", "pythonw.exe"}
+
+
+def match_goal(app: str, title: str, allowed_raw: str, blocked_raw: str,
+               url: str = "", strict_mode: bool = False) -> str:
     """Return 'blocked', 'allowed', or 'neutral' for the active app + title + url."""
     hay = f"{app} {title} {url}".lower()
     if not hay.strip():
         return "neutral"
     # Don't penalize the user for checking Focus Buddy itself
-    if "focus buddy" in hay:
+    if "focus buddy" in hay or "127.0.0.1:8765" in hay or "localhost:8765" in hay:
         return "neutral"
     for pat in parse_patterns(blocked_raw):
         if pat in hay:
@@ -243,4 +247,6 @@ def match_goal(app: str, title: str, allowed_raw: str, blocked_raw: str, url: st
     for pat in parse_patterns(allowed_raw):
         if pat in hay:
             return "allowed"
+    if strict_mode and app.lower() not in _STRICT_EXEMPT_APPS:
+        return "blocked"
     return "neutral"
