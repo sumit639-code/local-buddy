@@ -6,7 +6,8 @@ from contextlib import contextmanager
 
 import pandas as pd
 
-from config import DB_PATH, IDLE_SLEEP_SEC
+from config import (DB_PATH, IDLE_SLEEP_SEC, ROASTS_AWAY_PATH, ROASTS_GOAL_PATH,
+                    ROASTS_PATH, ROASTS_RETURN_PATH)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS samples(
@@ -126,6 +127,9 @@ DEFAULT_SETTINGS = {
     "pomo_auto_break": True,
     "pomo_show_sidebar": True,
     "pomo_overlay": True,
+    "update_repo": "",
+    "update_branch": "main",
+    "update_auto_check": True,
     "custom_templates": {
         "distracted_app": "Close {site}! That is not helping '{goal}'.",
         "distracted_cam": "Eyes back on the screen — drifting for {duration}.",
@@ -134,11 +138,31 @@ DEFAULT_SETTINGS = {
         "goal_hit": "Goal '{goal}' hit! Nice work.",
     },
     "roast_lines": [
-        "{site}? Bold move pretending that's part of '{goal}'.",
-        "Caught in 4K on {site}. Your goal '{goal}' is still waiting.",
-        "{duration} gone on {site}. Do we actually want to finish '{goal}' today?",
-        "Your laptop misses you. Looking away for {duration} won't write the work.",
-        "Back after {duration} of '{state}'? Let's see if you survive 10 minutes without {site}.",
+        "{site}? Bhai '{goal}' ka kya hua?",
+        "Caught in 4K on {site}. '{goal}' abhi bhi wait kar raha hai.",
+        "{duration} waste ho gaye {site} pe. Focus kar le yaar!",
+        "Abhi {site} band kar, '{goal}' khud complete nahi hoga.",
+        "Wah! {site} pe {duration} — bada productive lag raha hai.",
+        "{site} se paise mil rahe hain kya? '{goal}' pe wapas aa.",
+        "Bhai {duration} nikal gaya {site} pe, thoda sharam kar le.",
+        "Goal tha '{goal}', aur tu {site} chala raha hai?",
+        "Bas 2 minute bolke {duration} ho gaya {site} pe.",
+        "{site} baad mein dekh lena, pehle '{goal}' khatam kar.",
+        "Focus mode ON karne aaya tha ya {site} chalane?",
+        "Tera future self ro raha hai {site} dekh ke.",
+        "Kya mast distraction hai {site} — '{goal}' gaya bhaad mein?",
+        "{duration} se {site} pe atka hai. Alt+Tab maar abhi!",
+        "Ye {site} ka addiction '{goal}' le doobega.",
+        "Aaj bhi '{goal}' kal pe taalna hai kya? Band kar {site}.",
+        "Scroll karte karte {duration} nikal gaya on {site}!",
+        "Ek aur tab on {site}? Bhai control kar.",
+        "Padhai / kaam chhod ke {site}? Classic move.",
+        "'{goal}' incomplete hai aur tu {site} pe chill maar raha hai.",
+        "Screen time badh raha hai {site} pe, output zero hai.",
+        "Chhod de {site} yaar, {duration} already gaya.",
+        "Focus Buddy dekh raha hai tujhe {site} pe!",
+        "Thoda discipline dikha, {site} band karke '{goal}' pe aa.",
+        "Last warning: {site} band kar aur kaam pe lag!",
     ],
 }
 
@@ -226,6 +250,17 @@ def set_labels_by_ids(ids: list[int], label: str) -> int:
 
 # ---------------- Settings ----------------
 
+def _load_json_list(path, fallback: list[str]) -> list[str]:
+    try:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, list) and data:
+                return [str(x).strip() for x in data if str(x).strip()]
+    except (OSError, ValueError):
+        pass
+    return fallback
+
+
 def get_settings() -> dict:
     out = {k: (v.copy() if isinstance(v, (dict, list)) else v) for k, v in DEFAULT_SETTINGS.items()}
     with connect() as con:
@@ -235,10 +270,20 @@ def get_settings() -> dict:
             out[r["key"]] = json.loads(r["value"])
         except (ValueError, TypeError):
             pass
+    out["roast_lines"] = _load_json_list(ROASTS_PATH, out["roast_lines"])
+    out["roast_away_lines"] = _load_json_list(ROASTS_AWAY_PATH, [])
+    out["roast_return_lines"] = _load_json_list(ROASTS_RETURN_PATH, [])
+    out["roast_goal_lines"] = _load_json_list(ROASTS_GOAL_PATH, [])
     return out
 
 
 def update_settings(patch: dict) -> dict:
+    if "roast_lines" in patch and isinstance(patch["roast_lines"], list):
+        clean = [str(x).strip() for x in patch["roast_lines"] if str(x).strip()]
+        try:
+            ROASTS_PATH.write_text(json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     with connect() as con:
         for k, v in patch.items():
             if k in DEFAULT_SETTINGS:

@@ -359,6 +359,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
       Improve &amp; Train
     </button>
+    <button onclick="showTab('updates', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Updates <span id="updateDot" class="pill hidden" style="margin-left:auto;font-size:9px;">NEW</span>
+    </button>
     <button onclick="openGuide(0)" style="margin-top:8px;border:1px dashed var(--border);color:var(--indigo);">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       How to Use (Guide)
@@ -654,8 +658,18 @@
         <div class="field"><label>Custom: Looking Away (Camera)</label><input type="text" id="tDistCam" /></div>
         <div class="field"><label>Custom: Welcome Back</label><input type="text" id="tReturn" /></div>
         <div class="field"><label>Custom: Away</label><input type="text" id="tAway" /></div>
-        <div class="field"><label>Roast Lines (one per line, used when Tone = Roast)</label>
-          <textarea id="sRoastLines" style="min-height:124px"></textarea></div>
+        <div class="field"><label>Roast Lines (one per line, OR paste a JSON array <code>["...", "..."]</code>)</label>
+          <textarea id="sRoastLines" style="min-height:130px"></textarea></div>
+        <div class="live-card" style="margin-bottom:14px;">
+          <div class="state-line" style="margin-bottom:8px;">
+            <strong style="font-size:13px;">AI Roast Prompt Generator</strong>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="roastLang" value="Hinglish" placeholder="Language" style="width:110px;padding:5px 8px;font-size:12px;" oninput="updateRoastPrompt()" />
+              <button style="padding:5px 10px;font-size:12px;" onclick="copyRoastPrompt()">Copy Prompt</button>
+            </div>
+          </div>
+          <textarea id="roastPromptBox" readonly style="min-height:74px;font-size:12px;color:var(--muted);"></textarea>
+        </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button class="primary" onclick="saveSettings()">Save All Settings</button>
           <button onclick="testNotify('distracted_app')">Test App Roast</button>
@@ -726,6 +740,45 @@
           <thead><tr><th>App / Website</th><th>Total Time</th></tr></thead>
           <tbody id="repApps"></tbody>
         </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: UPDATES -->
+  <section id="tab-updates" class="hidden">
+    <div id="updateBanner" class="panel hidden" style="background:var(--focused-bg);border-color:#a7f3d0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+      <div>
+        <strong style="color:var(--focused-fg);font-size:15px;">New Update Available on GitHub</strong>
+        <div class="meta" id="updRemoteMsg" style="color:#065f46;"></div>
+      </div>
+      <button class="primary" onclick="applyUpdate()">Download Update &amp; Restart</button>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>GitHub Repository Setup</h3>
+        <div class="field"><label>GitHub Repo (<code>owner/repo</code>)</label>
+          <input type="text" id="updRepo" placeholder="e.g. yourname/focus-watcher" /></div>
+        <div class="field"><label>Branch</label>
+          <input type="text" id="updBranch" value="main" /></div>
+        <div class="toggle-row" style="margin-bottom:14px;">
+          <div><strong>Auto-check on Startup</strong><div class="meta">Check GitHub once when opening Focus Buddy (asks before updating)</div></div>
+          <label class="switch"><input type="checkbox" id="updAuto" /><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="primary" onclick="checkUpdates(true)">Check Now</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Version Status</h3>
+        <div class="live-card" style="margin-bottom:12px;">
+          <div class="state-line"><strong>Current Installed</strong><span id="updLocalSha" class="badge">—</span></div>
+          <div class="meta" id="updLocalMsg">—</div>
+        </div>
+        <div class="live-card">
+          <div class="state-line"><strong>Latest on GitHub</strong><span id="updRemoteSha" class="badge">—</span></div>
+          <div class="meta" id="updStatusTxt">Click "Check Now" to check GitHub.</div>
+        </div>
       </div>
     </div>
   </section>
@@ -906,13 +959,14 @@ function showTab(name, btn) {
   target.classList.remove('hidden'); void target.offsetWidth; target.classList.add('fade-in');
   document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  const titles = {overview:'Overview', focus:'Focus Timer', goals:'Goals & Apps', notify:'Settings & Roast', logs:'Logs & Resources', reports:'Reports & Export', improve:'Improve & Train'};
+  const titles = {overview:'Overview', focus:'Focus Timer', goals:'Goals & Apps', notify:'Settings & Roast', logs:'Logs & Resources', reports:'Reports & Export', improve:'Improve & Train', updates:'Updates'};
   document.getElementById('tabTitle').textContent = titles[name] || name;
   if (name === 'focus') refreshLive();
   if (name === 'goals') { loadGoals(); loadLimits(); }
   if (name === 'notify') loadSettings();
   if (name === 'logs') loadLogs();
   if (name === 'reports') loadReport(_repRange);
+  if (name === 'updates') loadUpdatePage();
   if (name === 'improve') loadImprove();
 }
 
@@ -1242,7 +1296,16 @@ async function saveSettings() {
       return: document.getElementById('tReturn').value,
       away: document.getElementById('tAway').value,
     },
-    roast_lines: document.getElementById('sRoastLines').value.split('\n').map(x => x.trim()).filter(Boolean),
+    roast_lines: (() => {
+      const raw = document.getElementById('sRoastLines').value.trim();
+      if (raw.startsWith('[')) {
+        try {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr.map(x => String(x).trim()).filter(Boolean);
+        } catch (e) {}
+      }
+      return raw.split('\n').map(x => x.trim()).filter(Boolean);
+    })(),
   };
   await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
   document.getElementById('unsavedBar').classList.add('hidden');
@@ -1278,6 +1341,19 @@ function updatePopupPreview() {
   pv.style.borderColor = isLight ? '#cbd5e1' : '#334155';
   pv.style.backdropFilter = blur ? 'blur(10px)' : 'none';
 }
+function updateRoastPrompt() {
+  const lang = (document.getElementById('roastLang')?.value || 'Hinglish').trim();
+  const box = document.getElementById('roastPromptBox');
+  if (!box) return;
+  box.value = `Generate a JSON array of 25 short, funny, punchy roast lines in ${lang} for a focus tracker app. Max 12 words each. You can use placeholders {site}, {duration}, and {goal}. Return ONLY a valid JSON array of strings like ["...", "..."].`;
+}
+function copyRoastPrompt() {
+  updateRoastPrompt();
+  const box = document.getElementById('roastPromptBox');
+  navigator.clipboard?.writeText(box.value);
+  toast('Prompt copied! Paste in ChatGPT/Gemini, then paste JSON into Roast Lines.');
+}
+updateRoastPrompt();
 function openStyleModal() {
   updatePopupPreview();
   document.getElementById('styleModal').classList.remove('hidden');
@@ -1582,6 +1658,55 @@ function jumpFromGuide() {
   const navBtn = Array.from(document.querySelectorAll('.nav button')).find(b => b.getAttribute('onclick')?.includes(`'${tab}'`));
   showTab(tab, navBtn);
 }
+
+async function loadUpdatePage() {
+  const st = await api('/api/update/status');
+  document.getElementById('updRepo').value = st.repo || '';
+  document.getElementById('updBranch').value = st.branch || 'main';
+  document.getElementById('updAuto').checked = !!st.auto_check;
+  document.getElementById('updLocalSha').textContent = st.local?.sha || 'local';
+  document.getElementById('updLocalMsg').textContent = st.local?.msg || '';
+}
+async function checkUpdates(notifyToast = false) {
+  const repo = document.getElementById('updRepo')?.value?.trim();
+  const branch = document.getElementById('updBranch')?.value?.trim() || 'main';
+  const auto_check = document.getElementById('updAuto')?.checked;
+  const r = await api('/api/update/check', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({repo, branch, auto_check})
+  });
+  document.getElementById('updStatusTxt').textContent = r.msg || '';
+  if (r.remote) {
+    document.getElementById('updRemoteSha').textContent = r.remote.sha;
+    document.getElementById('updRemoteMsg').textContent = `${r.remote.sha} · ${r.remote.msg} (${r.remote.date})`;
+  }
+  document.getElementById('updateDot').classList.toggle('hidden', !r.has_update);
+  document.getElementById('updateBanner').classList.toggle('hidden', !r.has_update);
+  if (notifyToast) toast(r.msg || 'Checked');
+}
+async function applyUpdate() {
+  toast('Downloading update...');
+  const repo = document.getElementById('updRepo')?.value?.trim();
+  const branch = document.getElementById('updBranch')?.value?.trim() || 'main';
+  const r = await api('/api/update/apply', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({repo, branch})
+  });
+  toast(r.msg || 'Done');
+  if (r.ok) {
+    document.getElementById('updStatusTxt').textContent = 'Restarting Focus Buddy...';
+    setTimeout(() => location.reload(), 3500);
+  }
+}
+setTimeout(async () => {
+  try {
+    const st = await api('/api/update/status');
+    if (st.auto_check && st.repo) {
+      const r = await api('/api/update/check', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})});
+      document.getElementById('updateDot').classList.toggle('hidden', !r.has_update);
+    }
+  } catch (e) {}
+}, 2500);
 
 if (localStorage.getItem('fb_hide_guide') !== '1') {
   openGuide(0);

@@ -63,6 +63,26 @@ def format_duration(seconds: float) -> str:
     return f"{m}m {s}s" if m else f"{s}s"
 
 
+_ROAST_DECKS: dict[str, list[str]] = {}
+_ROAST_LAST: dict[str, str] = {}
+
+
+def _next_roast(kind: str, lines: list[str]) -> str:
+    """Shuffle-bag picker: never repeats any line until the entire pool is exhausted."""
+    deck = _ROAST_DECKS.get(kind) or []
+    valid = set(lines)
+    deck = [x for x in deck if x in valid]
+    if not deck:
+        deck = list(lines)
+        random.shuffle(deck)
+        if len(deck) > 1 and deck[-1] == _ROAST_LAST.get(kind):
+            deck[0], deck[-1] = deck[-1], deck[0]
+    pick = deck.pop()
+    _ROAST_DECKS[kind] = deck
+    _ROAST_LAST[kind] = pick
+    return pick
+
+
 def render_message(kind: str, settings: dict, ctx: dict) -> tuple[str, str]:
     tone = settings.get("notify_tone", "roast")
     titles = {
@@ -88,12 +108,15 @@ def render_message(kind: str, settings: dict, ctx: dict) -> tuple[str, str]:
     elif tone == "custom":
         tpls = settings.get("custom_templates") or {}
         tpl = tpls.get(kind) or TONE_PRESETS["direct"].get(kind, "{state}")
-    elif tone == "roast" and kind in ("distracted_app", "distracted_cam", "return"):
-        lines = settings.get("roast_lines") or []
-        if lines and kind == "distracted_app":
-            tpl = random.choice(lines)
-        else:
-            tpl = TONE_PRESETS["roast"].get(kind, "{state}")
+    elif tone == "roast":
+        pool_map = {
+            "distracted_app": settings.get("roast_lines") or [],
+            "away": settings.get("roast_away_lines") or [],
+            "return": settings.get("roast_return_lines") or [],
+            "goal_hit": settings.get("roast_goal_lines") or [],
+        }
+        lines = pool_map.get(kind) or []
+        tpl = _next_roast(kind, lines) if lines else TONE_PRESETS["roast"].get(kind, "{state}")
     else:
         tpl = TONE_PRESETS.get(tone, TONE_PRESETS["direct"]).get(kind, "{state}")
 

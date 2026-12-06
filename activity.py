@@ -6,7 +6,8 @@ import sys
 import time
 import urllib.parse
 
-_BROWSER_APPS = {"msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
+_BROWSER_APPS = {"msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe", "firefox.exe"}
+_PRIVATE_MARKERS = ("inprivate", "incognito", "private browsing")
 _url_cache = {"key": None, "ts": 0.0, "url": ""}
 
 _BROWSER_SUFFIXES = (
@@ -181,18 +182,30 @@ def get_active_window() -> tuple[str, str]:
     return app, title
 
 
+def is_private_window(app: str, title: str) -> bool:
+    """Return True if the active browser window is InPrivate / Incognito / Private."""
+    if not app or app.lower() not in _BROWSER_APPS:
+        return False
+    tl = (title or "").lower()
+    return any(m in tl for m in _PRIVATE_MARKERS)
+
+
 def get_active_context() -> tuple[str, str, str]:
     """Return (app, title, url) for the foreground window."""
     if sys.platform != "win32":
         return "", "", ""
     hwnd = _user32.GetForegroundWindow()
     app, title = get_active_window()
+    if is_private_window(app, title):
+        return app, "Private", ""
     url = get_browser_url(hwnd or 0, app, title) if hwnd else ""
     return app, title, url
 
 
 def extract_site(app: str, title: str, url: str = "") -> str:
     """Return clean domain from URL if available, else strip browser suffix from title."""
+    if is_private_window(app, title) or (app.lower() in _BROWSER_APPS and title == "Private"):
+        return "Private"
     if url:
         raw = url if "://" in url else f"https://{url}"
         host = urllib.parse.urlparse(raw).netloc.lower()

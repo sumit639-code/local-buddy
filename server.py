@@ -21,6 +21,7 @@ from activity import _normalize_pattern, extract_site, match_goal
 from config import APP_HOST, APP_PORT, BASE, CALIB_PATH, DB_PATH, LABELS, LIVE_FRAME, SOUNDS_DIR, THUMBS, UNKNOWN
 from notifier import format_duration, play_sound, send_notification
 from train import train
+import updater
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 app = FastAPI(title="Focus Buddy")
@@ -795,6 +796,55 @@ def api_set_autostart(req: AutoStartReq):
             except FileNotFoundError:
                 pass
     return {"enabled": req.enabled, "supported": True}
+
+
+# ---------------- GitHub Updates ----------------
+
+@app.get("/api/update/status")
+def api_update_status():
+    s = db.get_settings()
+    repo = s.get("update_repo") or updater.detect_github_repo()
+    return {
+        "repo": repo,
+        "branch": s.get("update_branch", "main"),
+        "auto_check": bool(s.get("update_auto_check", True)),
+        "local": updater.get_local_version(),
+    }
+
+
+class UpdateCheckReq(BaseModel):
+    repo: str | None = None
+    branch: str | None = None
+    auto_check: bool | None = None
+
+
+@app.post("/api/update/check")
+def api_update_check(req: UpdateCheckReq):
+    s = db.get_settings()
+    patch = {}
+    if req.repo is not None:
+        patch["update_repo"] = req.repo.strip()
+    if req.branch is not None:
+        patch["update_branch"] = req.branch.strip() or "main"
+    if req.auto_check is not None:
+        patch["update_auto_check"] = bool(req.auto_check)
+    if patch:
+        s = db.update_settings(patch)
+    repo = s.get("update_repo") or updater.detect_github_repo()
+    return updater.check_for_updates(repo, s.get("update_branch", "main"))
+
+
+@app.post("/api/update/apply")
+def api_update_apply(req: UpdateCheckReq):
+    s = db.get_settings()
+    repo = (req.repo or s.get("update_repo") or updater.detect_github_repo()).strip()
+    branch = (req.branch or s.get("update_branch") or "main").strip()
+    res = updater.apply_update(repo, branch)
+    if res.get("ok"):
+        if _engine is not None:
+            _engine.stop()
+        updater.schedule_restart()
+    return res
 
 
 if __name__ == "__main__":
