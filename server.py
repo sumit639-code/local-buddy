@@ -144,16 +144,42 @@ def thumb_image(name: str):
     return FileResponse(path, media_type="image/jpeg")
 
 
+_SUMMARY_CACHE: dict[tuple, tuple[float, dict]] = {}
+
+
+def _compute_day_summary(day: str | None, goal: dict | None) -> tuple[dict, dict | None]:
+    goal_id = goal["id"] if goal else None
+    key = (day or dt.date.today().isoformat(), goal_id)
+    now = time.time()
+    cached = _SUMMARY_CACHE.get(key)
+    if cached and (now - cached[0]) < 3.0:
+        return cached[1], None
+
+    start, end = _day_bounds(day)
+    df = db.fetch_range(start, end)
+    if df.empty:
+        summary = {
+            "score": 0, "mins": {k: 0 for k in [*LABELS, UNKNOWN]},
+            "on_goal_mins": 0.0, "longest_min": 0, "worst_hour": None,
+            "timeline": [], "hourly": [], "apps": [],
+        }
+        _SUMMARY_CACHE[key] = (now, summary)
+        return summary, df
+    return None, df
+
+
 @app.get("/api/live")
 def api_live(day: str | None = None):
     _touch_ui()
     settings = db.get_settings()
     goal = db.get_active_goal()
-    start, end = _day_bounds(day)
-    df = db.fetch_range(start, end)
+    cached_summary, df = _compute_day_summary(day, goal)
 
     live_snap = _engine.snapshot() if _engine is not None else None
     if live_snap is None:
+        if df is None:
+            start, end = _day_bounds(day)
+            df = db.fetch_range(start, end)
         if not df.empty:
             r = df.iloc[-1]
             live_snap = {
@@ -210,6 +236,10 @@ def api_live(day: str | None = None):
         "show_sidebar": bool(settings.get("pomo_show_sidebar", True)),
         "overlay": bool(settings.get("pomo_overlay", True)),
     }
+
+    if cached_summary is not None:
+        live_snap["goal_mins_today"] = cached_summary["on_goal_mins"]
+        return {"live": live_snap, "goal": goal, "summary": cached_summary}
 
     if df.empty:
         return {
@@ -289,19 +319,23 @@ def api_live(day: str | None = None):
 
     live_snap["goal_mins_today"] = round(on_goal_secs / 60.0, 1)
 
+    summary = {
+        "score": score,
+        "mins": mins,
+        "on_goal_mins": round(on_goal_secs / 60.0, 1),
+        "longest_min": best,
+        "worst_hour": worst_hour,
+        "timeline": timeline,
+        "hourly": hourly,
+        "apps": apps_list,
+    }
+    key = (day or dt.date.today().isoformat(), goal["id"] if goal else None)
+    _SUMMARY_CACHE[key] = (time.time(), summary)
+
     return {
         "live": live_snap,
         "goal": goal,
-        "summary": {
-            "score": score,
-            "mins": mins,
-            "on_goal_mins": round(on_goal_secs / 60.0, 1),
-            "longest_min": best,
-            "worst_hour": worst_hour,
-            "timeline": timeline,
-            "hourly": hourly,
-            "apps": apps_list,
-        },
+        "summary": summary,
     }
 
 
@@ -380,6 +414,10 @@ def api_logs(day: str | None = None, filter: str = "all"):
 def api_improve(day: str | None = None):
     start, end = _day_bounds(day)
     df = db.fetch_range(start, end)
+    if cached_summary is not None:
+        live_snap["goal_mins_today"] = cached_summary["on_goal_mins"]
+        return {"live": live_snap, "goal": goal, "summary": cached_summary}
+
     if df.empty:
         return {"total_secs": 0, "pct": 0.0, "clusters": []}
     todo = df[df["label"].isna() & ((df["state"] == UNKNOWN) | (df["flag"].fillna("") != ""))].copy()

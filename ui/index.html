@@ -29,9 +29,13 @@
   body {
     margin: 0;
     font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    background: var(--bg);
+    background:
+      radial-gradient(900px 320px at 15% -5%, rgba(16,185,129,.10), transparent 60%),
+      radial-gradient(800px 320px at 85% -5%, rgba(79,70,229,.08), transparent 60%),
+      var(--bg);
     color: var(--text);
     display: flex;
+    flex-direction: column;
     min-height: 100vh;
     font-size: 14px;
     line-height: 1.5;
@@ -39,39 +43,102 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Sidebar */
-  .sidebar {
-    width: 284px;
-    flex-shrink: 0;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-    padding: 24px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+  /* Floating Glass Header */
+  .glass-header {
     position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
+    top: 12px;
+    z-index: 60;
+    width: calc(100% - 32px);
+    max-width: 1360px;
+    margin: 12px auto 0;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(226, 232, 240, 0.92);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; justify-content: space-between; }
-  .brand-left { display: flex; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .brand-left { display: flex; align-items: center; gap: 9px; }
   .logo-dot {
     width: 32px; height: 32px; border-radius: 10px;
     background: linear-gradient(135deg, #10b981, #059669);
     display: flex; align-items: center; justify-content: center;
-    font-size: 16px; color: #fff; box-shadow: 0 4px 12px rgba(16,185,129,.25);
+    font-size: 16px; color: #fff; box-shadow: 0 4px 12px rgba(16,185,129,.28);
   }
-  .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.3px; }
+  .brand h1 { font-size: 15.5px; font-weight: 700; margin: 0; letter-spacing: -.3px; }
   .pill {
-    font-size: 10px; padding: 3px 8px; border-radius: 999px; letter-spacing: .4px;
+    font-size: 10px; padding: 2px 7px; border-radius: 999px; letter-spacing: .4px;
     background: var(--focused-bg); color: var(--focused-fg); font-weight: 700;
   }
 
+  .nav {
+    display: flex; align-items: center; gap: 3px;
+    background: rgba(241, 245, 249, 0.88);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 14px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav button {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--muted); padding: 6px 10px; border-radius: 10px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .nav button:hover { background: rgba(255,255,255,.7); color: var(--text); }
+  .nav button.active {
+    background: #ffffff;
+    border-color: rgba(16,185,129,.25);
+    color: var(--focused-fg);
+    font-weight: 700;
+    box-shadow: 0 2px 8px -2px rgba(15,23,42,.08);
+  }
+  .nav svg { width: 14px; height: 14px; flex-shrink: 0; opacity: .88; }
+
+  .hud-right {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative;
+  }
+  .hud-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 12px;
+    font-size: 12px; cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: all .15s ease;
+  }
+  .hud-pill:hover { border-color: #cbd5e1; background: #fff; }
+  .hud-timer {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(135deg, #f8fafc, #ecfdf5);
+    border: 1px solid #d1fae5;
+    padding: 4px 8px; border-radius: 12px;
+  }
+  .hud-timer b { font-size: 13px; font-weight: 800; letter-spacing: -.3px; }
+  .hud-mini-btn {
+    padding: 4px 7px !important; font-size: 11px !important; border-radius: 8px !important;
+  }
+
+  .cam-popover {
+    position: absolute; top: calc(100% + 10px); right: 0; width: 280px;
+    background: rgba(255,255,255,.96); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: 16px; padding: 12px;
+    box-shadow: 0 20px 40px -12px rgba(15,23,42,.22);
+    z-index: 80; display: flex; flex-direction: column; gap: 10px;
+  }
   .cam-box {
     background: #0f172a;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
     aspect-ratio: 4/3;
     display: flex; align-items: center; justify-content: center;
@@ -79,31 +146,30 @@
   }
   .cam-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .cam-placeholder {
-    color: #94a3b8; font-size: 12.5px; text-align: center; padding: 16px; line-height: 1.5;
+    color: #94a3b8; font-size: 12px; text-align: center; padding: 14px; line-height: 1.5;
   }
   .cam-badge {
-    position: absolute; top: 10px; left: 10px; font-size: 10px; font-weight: 700;
+    position: absolute; top: 8px; left: 8px; font-size: 10px; font-weight: 700;
     padding: 3px 8px; border-radius: 999px; letter-spacing: .4px;
     background: rgba(255,255,255,.92); color: var(--text);
     box-shadow: 0 2px 6px rgba(0,0,0,.12);
   }
-
   .live-card {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px 16px;
+    border-radius: 12px;
+    padding: 10px 12px;
   }
-  .state-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-  .state-tag { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
-  .meta { font-size: 12.5px; color: var(--muted); line-height: 1.5; word-break: break-word; }
+  .state-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .state-tag { font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
+  .meta { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: break-word; }
 
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   button {
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
-    padding: 9px 13px;
+    padding: 8px 12px;
     border-radius: 10px;
     font-size: 12.5px;
     font-weight: 600;
@@ -121,20 +187,8 @@
   button.ok { background: var(--focused-bg); border-color: #a7f3d0; color: var(--focused-fg); }
   button.ok:hover { background: #d1fae5; }
 
-  .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-  .nav button {
-    display: flex; align-items: center; gap: 10px;
-    text-align: left; background: transparent; border-color: transparent;
-    color: var(--muted); padding: 10px 12px; border-radius: 11px; font-size: 13.5px;
-  }
-  .nav button:hover { background: var(--surface-2); color: var(--text); }
-  .nav button.active {
-    background: var(--focused-bg); border-color: #bbf7d0; color: var(--focused-fg); font-weight: 700;
-  }
-  .nav svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .85; }
-
   /* Main Area */
-  .main { flex: 1; padding: 30px 38px; overflow-y: auto; max-width: 1280px; }
+  .main { flex: 1; width: 100%; max-width: 1360px; margin: 0 auto; padding: 22px 24px 40px; }
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
@@ -276,9 +330,8 @@
   .guide-item span { font-size: 12px; color: var(--muted); line-height: 1.4; display: block; }
   .hidden { display: none !important; }
   @media (max-width: 960px) {
-    body { flex-direction: column; }
-    .sidebar { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
-    .main { padding: 20px; }
+    .glass-header { width: calc(100% - 16px); top: 8px; padding: 8px 10px; }
+    .main { padding: 16px 14px 32px; }
     .cards { grid-template-columns: repeat(2, 1fr); }
     .grid2 { grid-template-columns: 1fr; }
   }
@@ -286,48 +339,13 @@
 </head>
 <body>
 
-<aside class="sidebar">
+<header class="glass-header">
   <div class="brand">
     <div class="brand-left">
       <div class="logo-dot">🌿</div>
       <h1>Focus Buddy</h1>
     </div>
     <span class="pill">LOCAL</span>
-  </div>
-
-  <div class="cam-box" id="camBox">
-    <img id="camImg" alt="Live camera" class="hidden" />
-    <div id="camPlaceholder" class="cam-placeholder">Camera waiting...</div>
-    <span id="camBadge" class="cam-badge">CAM</span>
-  </div>
-
-  <div class="live-card">
-    <div class="state-line">
-      <span style="display:flex;align-items:center;"><span id="liveDot" class="live-dot" style="background:var(--focused)"></span><span id="liveState" class="state-tag">—</span></span>
-      <span id="liveConf" class="meta">0%</span>
-    </div>
-    <div class="meta" id="liveApp">App: —</div>
-    <div class="meta" id="liveIdle">Idle: 0s · Source: —</div>
-  </div>
-
-  <div class="btn-row">
-    <button id="btnCamToggle" onclick="goAway()">Go Away (Cam OFF)</button>
-    <button id="btnPauseToggle" onclick="togglePause()">Pause All</button>
-  </div>
-  <button id="btnCalib" onclick="calibrateNow()">Calibrate to me (15s)</button>
-
-  <div class="live-card" id="sidebarTimerCard">
-    <div class="state-line" style="margin-bottom:4px;">
-      <strong style="font-size:12.5px;">⏱ Focus Timer</strong>
-      <span id="pomoBadge" class="meta" style="font-weight:700;">IDLE</span>
-    </div>
-    <div id="pomoTime" style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px;">25:00</div>
-    <div style="display:flex;gap:6px;">
-      <button class="primary" style="flex:1;padding:6px 8px;" onclick="pomoAction('start',25,5)">25/5</button>
-      <button style="padding:6px 8px;" onclick="pomoAction('start',50,10)">50/10</button>
-      <button style="padding:6px 8px;" onclick="pomoAction('break')">Break</button>
-      <button class="danger" style="padding:6px 8px;" onclick="pomoAction('stop')">■</button>
-    </div>
   </div>
 
   <nav class="nav">
@@ -337,38 +355,68 @@
     </button>
     <button onclick="showTab('focus', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
-      Focus Timer
+      Timer
     </button>
     <button onclick="showTab('goals', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
-      Goals &amp; Apps
+      Goals
     </button>
     <button onclick="showTab('notify', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      Settings &amp; Roast
+      Settings
     </button>
     <button onclick="showTab('logs', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-      Logs &amp; Resources
+      Logs
     </button>
     <button onclick="showTab('reports', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
-      Reports &amp; Export
+      Reports
     </button>
     <button onclick="showTab('improve', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
-      Improve &amp; Train
+      Train
     </button>
     <button onclick="showTab('updates', this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Updates <span id="updateDot" class="pill hidden" style="margin-left:auto;font-size:9px;">NEW</span>
-    </button>
-    <button onclick="openGuide(0)" style="margin-top:8px;border:1px dashed var(--border);color:var(--indigo);">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      How to Use (Guide)
+      Updates <span id="updateDot" class="pill hidden" style="font-size:9px;">NEW</span>
     </button>
   </nav>
-</aside>
+
+  <div class="hud-right">
+    <div class="hud-pill" onclick="document.getElementById('camPopover').classList.toggle('hidden')" title="Click to open live camera &amp; details">
+      <span id="liveDot" class="live-dot" style="background:var(--focused);margin-right:0;"></span>
+      <span id="liveState" class="state-tag">—</span>
+      <span id="liveConf" class="meta">0%</span>
+    </div>
+
+    <div class="hud-timer" id="sidebarTimerCard">
+      <b id="pomoTime">25:00</b>
+      <span id="pomoBadge" class="meta" style="font-size:10px;font-weight:700;">IDLE</span>
+      <button class="primary hud-mini-btn" onclick="pomoAction('start',25,5)">25/5</button>
+      <button class="hud-mini-btn" onclick="pomoAction('start',50,10)">50/10</button>
+      <button class="hud-mini-btn" onclick="pomoAction('break')">Break</button>
+      <button class="danger hud-mini-btn" onclick="pomoAction('stop')">■</button>
+    </div>
+
+    <button id="btnCamToggle" class="hud-mini-btn" onclick="goAway()">Go Away</button>
+    <button id="btnPauseToggle" class="hud-mini-btn" onclick="togglePause()">Pause All</button>
+
+    <!-- Floating Live Camera & Details Popover -->
+    <div id="camPopover" class="cam-popover hidden">
+      <div class="cam-box" id="camBox">
+        <img id="camImg" alt="Live camera" class="hidden" />
+        <div id="camPlaceholder" class="cam-placeholder">Camera waiting...</div>
+        <span id="camBadge" class="cam-badge">CAM</span>
+      </div>
+      <div class="live-card">
+        <div class="meta" id="liveApp">App: —</div>
+        <div class="meta" id="liveIdle">Idle: 0s · Source: —</div>
+      </div>
+      <button id="btnCalib" onclick="calibrateNow()">Calibrate to me (15s)</button>
+    </div>
+  </div>
+</header>
 
 <main class="main">
   <div class="topbar">
