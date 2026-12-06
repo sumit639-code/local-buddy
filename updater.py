@@ -162,10 +162,11 @@ def schedule_restart():
     exe = str(pyw if pyw.exists() else Path(sys.executable))
     tray = str(BASE / "tray.py")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    code = f"import time, subprocess; time.sleep(2); subprocess.Popen([{exe!r}, {tray!r}], cwd={str(BASE)!r})"
 
     def _do():
         subprocess.Popen(
-            ["cmd", "/c", f'timeout /t 2 /nobreak >nul & start "" "{exe}" "{tray}"'],
+            [exe, "-c", code],
             cwd=str(BASE),
             creationflags=flags,
             stdout=subprocess.DEVNULL,

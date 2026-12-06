@@ -1695,7 +1695,12 @@ async function applyUpdate() {
   toast(r.msg || 'Done');
   if (r.ok) {
     document.getElementById('updStatusTxt').textContent = 'Restarting Focus Buddy...';
-    setTimeout(() => location.reload(), 3500);
+    const poll = setInterval(async () => {
+      try {
+        const res = await fetch('/api/update/status');
+        if (res.ok) { clearInterval(poll); location.reload(); }
+      } catch (e) {}
+    }, 800);
   }
 }
 setTimeout(async () => {
